@@ -1,0 +1,228 @@
+{
+  "name": "dc-ai-copilot",
+  "displayName": "DC AI for VS Code Copilot Chat",
+  "description": "Pick DC AI models from the Copilot Chat model picker. Dynamic model fetching, vision proxy, thinking mode, agent tools — zero config, BYOK.",
+  "icon": "resources/icon.png",
+  "version": "0.1.0",
+  "publisher": "dabeecao",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.146.0",
+    "node": ">=24"
+  },
+  "categories": [
+    "AI",
+    "Chat",
+    "Programming Languages"
+  ],
+  "keywords": [
+    "dc-ai",
+    "dc ai",
+    "copilot",
+    "github copilot",
+    "copilot chat",
+    "vision",
+    "byok",
+    "language model",
+    "thinking",
+    "reasoning",
+    "ai",
+    "chat"
+  ],
+  "activationEvents": [
+    "onUri",
+    "onStartupFinished"
+  ],
+  "enabledApiProposals": [
+    "languageModelThinkingPart"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "languageModelChatProviders": [
+      {
+        "vendor": "dc-ai",
+        "displayName": "DC AI",
+        "managementCommand": "dc-ai-copilot.openSettings"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "dc-ai-sidebar",
+          "title": "DC AI Settings",
+          "icon": "resources/sidebar-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "dc-ai-sidebar": [
+        {
+          "type": "webview",
+          "id": "dc-ai-copilot.settingsView",
+          "name": "DC AI Control Panel",
+          "icon": "resources/sidebar-icon.svg"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "dc-ai-copilot.focusSettingsView",
+        "title": "DC AI: Open Sidebar Control Panel"
+      },
+      {
+        "command": "dc-ai-copilot.setApiKey",
+        "title": "%dc-ai-copilot.command.setApiKey%"
+      },
+      {
+        "command": "dc-ai-copilot.getApiKey",
+        "title": "%dc-ai-copilot.command.getApiKey%"
+      },
+      {
+        "command": "dc-ai-copilot.clearApiKey",
+        "title": "%dc-ai-copilot.command.clearApiKey%"
+      },
+      {
+        "command": "dc-ai-copilot.fetchModels",
+        "title": "%dc-ai-copilot.command.fetchModels%"
+      },
+      {
+        "command": "dc-ai-copilot.setVisionModel",
+        "title": "%dc-ai-copilot.command.setVisionModel%"
+      },
+      {
+        "command": "dc-ai-copilot.setVisionProxyForModels",
+        "title": "%dc-ai-copilot.command.setVisionProxyForModels%"
+      },
+      {
+        "command": "dc-ai-copilot.openSettings",
+        "title": "%dc-ai-copilot.command.openSettings%"
+      },
+      {
+        "command": "dc-ai-copilot.showLogs",
+        "title": "%dc-ai-copilot.command.showLogs%"
+      },
+      {
+        "command": "dc-ai-copilot.openRequestDumpsFolder",
+        "title": "%dc-ai-copilot.command.openRequestDumpsFolder%"
+      }
+    ],
+    "walkthroughs": [
+      {
+        "id": "dcAiGettingStarted",
+        "title": "%dc-ai-copilot.walkthrough.title%",
+        "description": "%dc-ai-copilot.walkthrough.description%",
+        "steps": [
+          {
+            "id": "setApiKey",
+            "title": "%dc-ai-copilot.walkthrough.setApiKey.title%",
+            "description": "%dc-ai-copilot.walkthrough.setApiKey.description%",
+            "media": {
+              "markdown": "resources/walkthrough/set-api-key.md"
+            },
+            "completionEvents": [
+              "onCommand:dc-ai-copilot.setApiKey"
+            ]
+          },
+          {
+            "id": "showModels",
+            "title": "%dc-ai-copilot.walkthrough.showModels.title%",
+            "description": "%dc-ai-copilot.walkthrough.showModels.description%",
+            "media": {
+              "markdown": "resources/walkthrough/show-models.md"
+            }
+          },
+          {
+            "id": "advancedSettings",
+            "title": "%dc-ai-copilot.walkthrough.advancedSettings.title%",
+            "description": "%dc-ai-copilot.walkthrough.advancedSettings.description%",
+            "media": {
+              "markdown": "resources/walkthrough/advanced-settings.md"
+            }
+          }
+        ]
+      }
+    ],
+    "configuration": {
+      "title": "%dc-ai-copilot.config.title%",
+      "properties": {
+        "dc-ai-copilot.baseUrl": {
+          "type": "string",
+          "default": "https://dc-ai.dabeecao.org/v1",
+          "markdownDescription": "%dc-ai-copilot.config.baseUrl.markdownDescription%"
+        },
+        "dc-ai-copilot.maxTokens": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "description": "%dc-ai-copilot.config.maxTokens.description%"
+        },
+        "dc-ai-copilot.visionProxy.enabledModels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "%dc-ai-copilot.config.visionProxy.enabledModels.markdownDescription%"
+        },
+
+        "dc-ai-copilot.modelIdOverrides": {
+          "type": "object",
+          "default": {},
+          "description": "%dc-ai-copilot.config.modelIdOverrides.description%",
+          "additionalProperties": true
+        },
+        "dc-ai-copilot.visionModel": {
+          "type": "string",
+          "default": "",
+          "tags": [
+            "advanced"
+          ],
+          "markdownDescription": "%dc-ai-copilot.config.visionModel.description%"
+        },
+        "dc-ai-copilot.debugMode": {
+          "type": "string",
+          "default": "minimal",
+          "enum": [
+            "minimal",
+            "metadata",
+            "verbose"
+          ],
+          "markdownDescription": "%dc-ai-copilot.config.debugMode.description%"
+        },
+        "dc-ai-copilot.language": {
+          "type": "string",
+          "default": "auto",
+          "enum": [
+            "auto",
+            "en",
+            "vi"
+          ],
+          "markdownDescription": "%dc-ai-copilot.config.language.description%"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "clean": "node -e \"require('node:fs').rmSync('out', { recursive: true, force: true, maxRetries: process.platform === 'win32' ? 10 : 0 })\"",
+    "vscode:prepublish": "bash .github/scripts/prepare-marketplace-readme.sh && npm run compile",
+    "compile": "npm run clean && tsc -p ./",
+    "watch": "npm run clean && tsc -watch -p ./",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "oxlint",
+    "format": "oxfmt --write src/",
+    "format:check": "oxfmt --check src/",
+    "package": "vsce package --allow-missing-repository --readme-path dist/README.marketplace.md -o dist/",
+    "login": "vsce login dabeecao"
+  },
+  "devDependencies": {
+    "@types/node": "^25.6.0",
+    "@types/vscode": "^1.146.0",
+    "@vscode/vsce": "^3.9.1",
+    "ovsx": "0.10.12",
+    "oxfmt": "^0.47.0",
+    "oxlint": "^1.62.0",
+    "typescript": "^6.0.3",
+    "vitest": "^3.0.7"
+  }
+}

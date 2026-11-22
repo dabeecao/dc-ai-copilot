@@ -1,0 +1,102 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Existing tag to (re)build and publish, e.g. v0.1.0.'
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ github.event_name == 'workflow_dispatch' && inputs.tag_name || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG_NAME: ${{ github.event_name == 'workflow_dispatch' && inputs.tag_name || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG_NAME }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Verify tag matches package.json version
+        shell: bash
+        run: |
+          set -euo pipefail
+          pkg_version="$(node -p "require('./package.json').version")"
+          tag_version="${TAG_NAME#v}"
+          if [ "${pkg_version}" != "${tag_version}" ]; then
+            echo "Tag ${TAG_NAME} does not match package.json version ${pkg_version}." >&2
+            exit 1
+          fi
+          echo "Building v${pkg_version}"
+
+      - run: npm run lint
+
+      - run: npm run format:check
+
+      - run: npm test
+
+      - run: npm run compile
+
+      - name: Package VSIX
+        run: |
+          rm -rf dist
+          mkdir -p dist
+          npm run package
+
+      - name: Locate VSIX
+        id: vsix
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(dist/*.vsix)
+          if [ "${#files[@]}" -ne 1 ]; then
+            echo "Expected exactly one VSIX in dist, found ${#files[@]}" >&2
+            printf '%s\n' "${files[@]}" >&2
+            exit 1
+          fi
+          echo "path=${files[0]}" >> "$GITHUB_OUTPUT"
+          echo "name=$(basename "${files[0]}")" >> "$GITHUB_OUTPUT"
+
+      - name: Upload VSIX as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.vsix.outputs.name }}
+          path: ${{ steps.vsix.outputs.path }}
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Attach VSIX to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG_NAME }}
+          files: ${{ steps.vsix.outputs.path }}
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+
+      - name: Summary
+        run: |
+          {
+            echo "### Released ${TAG_NAME}"
+            echo
+            echo "| Artifact | Size |"
+            echo "| --- | --- |"
+            echo "| \`${{ steps.vsix.outputs.name }}\` | $(du -h "${{ steps.vsix.outputs.path }}" | cut -f1) |"
+          } >> "$GITHUB_STEP_SUMMARY"

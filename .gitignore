@@ -1,0 +1,10 @@
+out/
+dist/
+node_modules/
+DEV.md
+*.vsix
+.vscode-test/
+.dev/
+.DS_Store
+.env*
+!.env.example

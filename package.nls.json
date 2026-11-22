@@ -1,0 +1,28 @@
+{
+  "dc-ai-copilot.command.setApiKey": "DC AI: Set API Key",
+  "dc-ai-copilot.command.getApiKey": "DC AI: Get API Key",
+  "dc-ai-copilot.command.clearApiKey": "DC AI: Clear API Key",
+  "dc-ai-copilot.command.fetchModels": "DC AI: Fetch / Refresh Models",
+  "dc-ai-copilot.command.setVisionModel": "DC AI: Configure Vision Proxy",
+  "dc-ai-copilot.command.setVisionProxyForModels": "DC AI: Assign Vision Proxy to Models",
+  "dc-ai-copilot.command.openSettings": "DC AI: Open Settings",
+  "dc-ai-copilot.command.showLogs": "DC AI: Show Logs",
+  "dc-ai-copilot.command.openRequestDumpsFolder": "DC AI: Open Request Dumps Folder",
+  "dc-ai-copilot.walkthrough.title": "DC AI for Copilot Chat",
+  "dc-ai-copilot.walkthrough.description": "Set up DC AI models in Copilot Chat.",
+  "dc-ai-copilot.walkthrough.setApiKey.title": "Set your DC AI API key",
+  "dc-ai-copilot.walkthrough.setApiKey.description": "[Set API Key](command:dc-ai-copilot.setApiKey)",
+  "dc-ai-copilot.walkthrough.showModels.title": "Show DC AI models",
+  "dc-ai-copilot.walkthrough.showModels.description": "If the models are hidden, open VS Code's Language Models manager and show DC AI models.\n[Open Language Models](command:workbench.action.chat.manage)",
+  "dc-ai-copilot.walkthrough.advancedSettings.title": "Try advanced settings",
+  "dc-ai-copilot.walkthrough.advancedSettings.description": "Customize endpoint, model fetching, and vision proxy.\n[Open settings](command:dc-ai-copilot.openSettings)",
+  "dc-ai-copilot.config.title": "DC AI Copilot",
+  "dc-ai-copilot.config.baseUrl.markdownDescription": "DC AI API base URL. Defaults to `https://dc-ai.dabeecao.org/v1`.\n\n[Fetch / Refresh Models](command:dc-ai-copilot.fetchModels) | [Set API Key](command:dc-ai-copilot.setApiKey)",
+  "dc-ai-copilot.config.maxTokens.description": "Maximum number of output tokens per request. Set to 0 for default.",
+  "dc-ai-copilot.config.visionProxy.enabledModels.markdownDescription": "List of model IDs that use Vision Proxy for image attachments. Leave empty to disable it for all models, or add `'*'` to apply it to all models.\n\n[Assign Vision Proxy to Models](command:dc-ai-copilot.setVisionProxyForModels) | [Configure Vision Proxy](command:dc-ai-copilot.setVisionModel)",
+
+  "dc-ai-copilot.config.debugMode.description": "Controls diagnostic information logging.",
+  "dc-ai-copilot.config.modelIdOverrides.description": "Override API model IDs sent for specific models.",
+  "dc-ai-copilot.config.visionModel.description": "Compatibility setting managed by Configure Vision Proxy.",
+  "dc-ai-copilot.config.language.description": "Extension display language. Set to 'auto' to follow VS Code display language, or select English or Tiếng Việt."
+}
