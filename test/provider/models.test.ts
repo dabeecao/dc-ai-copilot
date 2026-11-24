@@ -147,4 +147,24 @@ describe('toChatInfo provider model mapping', () => {
 			},
 		);
 	});
+
+	it('should expose a context size that equals maxInputTokens + maxOutputTokens', () => {
+		const info = toChatInfo(baseModel, true);
+
+		expect(info.maxInputTokens).toBe(baseModel.maxInputTokens);
+		expect(info.maxOutputTokens).toBe(baseModel.maxOutputTokens);
+		// VS Code clamps the rendered context size to maxContextWindowTokens.
+		expect(info.maxContextWindowTokens).toBe(baseModel.maxInputTokens + baseModel.maxOutputTokens);
+	});
+
+	it('should never report a context size larger than the model window', () => {
+		for (const model of MODELS) {
+			const info = toChatInfo(model, true);
+			const reported = info.maxInputTokens + info.maxOutputTokens;
+
+			expect(info.maxContextWindowTokens, model.id).toBe(reported);
+			expect(info.maxOutputTokens, model.id).toBeLessThanOrEqual(reported);
+			expect(info.maxInputTokens, model.id).toBeGreaterThan(0);
+		}
+	});
 });

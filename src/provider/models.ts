@@ -36,6 +36,11 @@ export type ModelPickerChatInformation = vscode.LanguageModelChatInformation &
 		readonly isBYOK: true;
 		readonly statusIcon?: vscode.ThemeIcon;
 		readonly configurationSchema?: ThinkingEffortConfigurationSchema;
+		/**
+		 * Total window VS Code clamps the rendered context size to. Absent from the
+		 * public typings, but honoured by the extension host and Copilot Chat.
+		 */
+		readonly maxContextWindowTokens?: number;
 	};
 
 export function toChatInfo(
@@ -57,6 +62,10 @@ export function toChatInfo(
 		statusIcon: hasApiKey ? undefined : new vscode.ThemeIcon('warning'),
 		maxInputTokens: m.maxInputTokens,
 		maxOutputTokens: m.maxOutputTokens,
+		// Not part of the public `LanguageModelChatInformation` typings, but the
+		// extension host marshals it and VS Code clamps the rendered context size
+		// and context-usage ring to it (`min(maxContextWindowTokens, input+output)`).
+		maxContextWindowTokens: m.maxInputTokens + m.maxOutputTokens,
 		isBYOK: true,
 		isUserSelectable: true,
 		capabilities: {

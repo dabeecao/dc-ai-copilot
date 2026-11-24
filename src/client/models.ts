@@ -7,6 +7,7 @@ import {
 	normalizeModelId,
 } from '../provider/reasoning';
 import { DC_AI_TOOLS_LIMIT } from '../provider/tools/consts';
+import { splitContextWindow } from '../tokenLimits';
 import {
 	filterReasoningEfforts,
 	getVendorReasoningEfforts,
@@ -341,9 +342,14 @@ function mapOpenAIItemToModelDefinition(item: OpenAIModelItem): ModelDefinition 
 	const priceCategory = computePriceCategory(pricing);
 	const formattedName = formatModelDisplayName(item.name || devSpec?.name, id);
 
-	const maxInputTokens =
-		item.context_length ?? devSpec?.limit?.context ?? devSpec?.limit?.input ?? 128000;
-	const maxOutputTokens = item.max_tokens ?? devSpec?.limit?.output ?? 16384;
+	// `context_length` (and models.dev's `limit.context`) is the TOTAL window, not
+	// a prompt budget. VS Code renders the context size as maxInputTokens +
+	// maxOutputTokens, so the pair has to add back up to that window.
+	const { maxInputTokens, maxOutputTokens } = splitContextWindow({
+		contextWindow: item.context_length ?? devSpec?.limit?.context,
+		inputTokens: devSpec?.limit?.input,
+		outputTokens: item.max_tokens ?? devSpec?.limit?.output,
+	});
 
 	return {
 		id,

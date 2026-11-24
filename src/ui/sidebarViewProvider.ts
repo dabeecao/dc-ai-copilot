@@ -484,6 +484,15 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 		.btn-group .btn {
 			flex: 1;
 		}
+		/* Keep button icons at their declared size when the button is narrow. */
+		.btn > svg {
+			flex-shrink: 0;
+		}
+		.btn > span {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
 		input[type="text"], select {
 			width: 100%;
 			padding: 5px 8px;
@@ -669,11 +678,17 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 		</div>
 		<div id="keyInfo" class="text-muted" style="margin-top: 4px;">Key: Checking...</div>
 		<div class="btn-group" style="margin-top: 8px;">
-			<button id="btnSetKey" class="btn">Set Key</button>
-			<button id="btnClearKey" class="btn secondary">Clear</button>
+			<button id="btnSetKey" class="btn">
+				<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M10.6 1.4a4 4 0 0 0-3.8 5.3L1.4 12.1v2.5h2.5v-1.6h1.6v-1.6h1.6l2.1-2.1a4 4 0 1 0 1.4-7.9zm0 1.9a2.1 2.1 0 1 1 0 4.2 2.1 2.1 0 0 1 0-4.2z"/></svg>
+				<span id="lblSetKey">Set Key</span>
+			</button>
+			<button id="btnClearKey" class="btn secondary">
+				<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.5 2.4 8 6.9l4.5-4.5 1.1 1.1L9.1 8l4.5 4.5-1.1 1.1L8 9.1l-4.5 4.5-1.1-1.1L6.9 8 2.4 3.5z"/></svg>
+				<span id="lblClearKey">Clear</span>
+			</button>
 		</div>
 		<button id="btnTestConn" class="btn secondary" style="margin-top: 6px;">
-			<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" style="vertical-align: text-bottom; margin-right: 4px;"><path fill-rule="evenodd" clip-rule="evenodd" d="M11.5 1h-6L2 9h5l-2 6 9-8H9l2.5-6z"/></svg>
+			<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M11.5 1h-6L2 9h5l-2 6 9-8H9l2.5-6z"/></svg>
 			<span id="lblTestConn">Test Connection</span>
 		</button>
 	</div>
@@ -682,8 +697,14 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 	<div class="section-card">
 		<input type="text" id="baseUrlInput" placeholder="https://dc-ai.dabeecao.org/v1" />
 		<div class="btn-group" style="margin-top: 6px;">
-			<button id="btnSaveUrl" class="btn">Save URL</button>
-			<button id="btnResetUrl" class="btn secondary">Reset</button>
+			<button id="btnSaveUrl" class="btn">
+				<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8.9 1.6H4.5A1.6 1.6 0 0 0 2.9 3.2v9.6a1.6 1.6 0 0 0 1.6 1.6h6.6a1.6 1.6 0 0 0 1.6-1.6V5.2L8.9 1.6zm-.4 1.9 2.2 2.2H8.5V3.5zM4.6 12.9V3.2h1.9v3.5h4.4v6.2H4.6z"/><path d="M6.2 9.1h3.9v1.4H6.2z"/></svg>
+				<span id="lblSaveUrl">Save URL</span>
+			</button>
+			<button id="btnResetUrl" class="btn secondary">
+				<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M8 2.2a5.8 5.8 0 1 0 5.5 7.6h-1.9A3.9 3.9 0 1 1 8 4.1c1 0 1.9.4 2.6 1l-1.5 1.5h4.3V2.3l-1.5 1.5A5.8 5.8 0 0 0 8 2.2z"/></svg>
+				<span id="lblResetUrl">Reset</span>
+			</button>
 		</div>
 	</div>
 
@@ -694,7 +715,7 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 			<span id="modelsCount" style="font-weight: 600; font-size: 12px;">0</span>
 		</div>
 		<button id="btnFetchModels" class="btn">
-			<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" style="vertical-align: text-bottom; margin-right: 4px;"><path fill-rule="evenodd" clip-rule="evenodd" d="M4.681 3H2V2h3.5l.5.5V6H5V3.58a6 6 0 1 0 5.867-1.554l.329-.945A7 7 0 1 1 4.681 3z"/></svg>
+			<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M4.681 3H2V2h3.5l.5.5V6H5V3.58a6 6 0 1 0 5.867-1.554l.329-.945A7 7 0 1 1 4.681 3z"/></svg>
 			<span id="lblFetchModels">Fetch / Refresh Models</span>
 		</button>
 		<div class="model-list" id="modelList"></div>
@@ -704,7 +725,10 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 	<div class="section-card">
 		<div class="text-muted" id="billingHint">Quota, balance and cost from the DC AI Gateway</div>
 		<div class="btn-group" style="margin-top: 6px;">
-			<button id="btnBillingRefresh" class="btn secondary"><span id="lblBillingRefresh">Refresh</span></button>
+			<button id="btnBillingRefresh" class="btn secondary">
+				<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M8 2.2a5.8 5.8 0 1 0 5.5 7.6h-1.9A3.9 3.9 0 1 1 8 4.1c1 0 1.9.4 2.6 1l-1.5 1.5h4.3V2.3l-1.5 1.5A5.8 5.8 0 0 0 8 2.2z"/></svg>
+				<span id="lblBillingRefresh">Refresh</span>
+			</button>
 		</div>
 		<div id="billingBody" style="margin-top: 8px;"></div>
 	</div>
@@ -728,16 +752,31 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 			<option value="verbose" id="optDebugVerbose">Verbose (Write dumps to disk)</option>
 		</select>
 		<div class="btn-group" style="margin-top: 8px;">
-			<button id="btnShowLogs" class="btn secondary">Show Logs</button>
-			<button id="btnOpenDumps" class="btn secondary">Open Dumps</button>
+			<button id="btnShowLogs" class="btn secondary">
+				<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M2.5 2.2h11a1 1 0 0 1 1 1v9.6a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V3.2a1 1 0 0 1 1-1zm.9 1.9v7.8h9.2V4.1H3.4z"/><path d="M4.6 5.6h6.8v1.2H4.6zM4.6 7.9h6.8v1.2H4.6zM4.6 10.2h4.2v1.2H4.6z"/></svg>
+				<span id="lblShowLogs">Show Logs</span>
+			</button>
+			<button id="btnOpenDumps" class="btn secondary">
+				<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M1.6 3.4A1.2 1.2 0 0 1 2.8 2.2h3.1l1.3 1.6h5.4a1.2 1.2 0 0 1 1.2 1.2v7.4a1.2 1.2 0 0 1-1.2 1.2H2.8a1.2 1.2 0 0 1-1.2-1.2V3.4zm1.9.7v7.5h9.4V5.3H6.7L5.4 3.7H3.5z"/></svg>
+				<span id="lblOpenDumps">Open Dumps</span>
+			</button>
 		</div>
 	</div>
 
 	<h3 id="hdrQuickActions">Quick Actions</h3>
 	<div style="display: flex; flex-direction: column; gap: 4px;">
-		<button id="btnVisionConfig" class="btn secondary">Configure Vision Proxy</button>
-		<button id="btnWalkthrough" class="btn secondary">Launch Getting Started</button>
-		<button id="btnOpenSettings" class="btn secondary">Open Extension Settings</button>
+		<button id="btnVisionConfig" class="btn secondary">
+			<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M8 3.4c3 0 5.6 1.8 6.8 4.6-1.2 2.8-3.8 4.6-6.8 4.6S2.4 10.8 1.2 8C2.4 5.2 5 3.4 8 3.4zm0 1.8C5.8 5.2 3.9 6.4 2.9 8c1 1.6 2.9 2.8 5.1 2.8s4.1-1.2 5.1-2.8C12.1 6.4 10.2 5.2 8 5.2z"/><path fill-rule="evenodd" clip-rule="evenodd" d="M8 5.9A2.1 2.1 0 1 1 8 10.1 2.1 2.1 0 0 1 8 5.9z"/></svg>
+			<span id="lblVisionConfig">Configure Vision Proxy</span>
+		</button>
+		<button id="btnWalkthrough" class="btn secondary">
+			<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M2.6 2.4h10.8a.9.9 0 0 1 .9.9v9.4a.9.9 0 0 1-.9.9H2.6a.9.9 0 0 1-.9-.9V3.3a.9.9 0 0 1 .9-.9zm.9 1.8v8.8h9V4.2h-9z"/><path d="M4.4 5.4h4.2v1.2H4.4zM4.4 7.7h6.2v1.2H4.4zM4.4 10h5.1v1.2H4.4z"/></svg>
+			<span id="lblWalkthrough">Launch Getting Started</span>
+		</button>
+		<button id="btnOpenSettings" class="btn secondary">
+			<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M8 5.5A2.5 2.5 0 1 1 8 10.5 2.5 2.5 0 0 1 8 5.5zm0 1.8a.7.7 0 1 0 0 1.4.7.7 0 0 0 0-1.4z"/><path fill-rule="evenodd" clip-rule="evenodd" d="M6.9 1.6h2.2l.3 1.6.9.5 1.5-.7 1.5 1.5-.7 1.5.5.9 1.6.3v2.2l-1.6.3-.5.9.7 1.5-1.5 1.5-1.5-.7-.9.5-.3 1.6H6.9l-.3-1.6-.9-.5-1.5.7-1.5-1.5.7-1.5-.5-.9-1.6-.3V7.2l1.6-.3.5-.9-.7-1.5 1.5-1.5 1.5.7.9-.5.3-1.6zM8 4.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z"/></svg>
+			<span id="lblOpenSettings">Open Extension Settings</span>
+		</button>
 	</div>
 
 	<script nonce="${nonce}">
@@ -787,15 +826,15 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 				document.getElementById('optDebugMetadata').textContent = tr.debugMetadata;
 				document.getElementById('optDebugVerbose').textContent = tr.debugVerbose;
 
-				document.getElementById('btnSetKey').textContent = tr.setKey;
-				document.getElementById('btnClearKey').textContent = tr.clearKey;
-				document.getElementById('btnSaveUrl').textContent = tr.saveUrl;
-				document.getElementById('btnResetUrl').textContent = tr.resetUrl;
-				document.getElementById('btnShowLogs').textContent = tr.showLogs;
-				document.getElementById('btnOpenDumps').textContent = tr.openDumps;
-				document.getElementById('btnVisionConfig').textContent = tr.configureVision;
-				document.getElementById('btnWalkthrough').textContent = tr.launchWalkthrough;
-				document.getElementById('btnOpenSettings').textContent = tr.openSettings;
+				document.getElementById('lblSetKey').textContent = tr.setKey;
+				document.getElementById('lblClearKey').textContent = tr.clearKey;
+				document.getElementById('lblSaveUrl').textContent = tr.saveUrl;
+				document.getElementById('lblResetUrl').textContent = tr.resetUrl;
+				document.getElementById('lblShowLogs').textContent = tr.showLogs;
+				document.getElementById('lblOpenDumps').textContent = tr.openDumps;
+				document.getElementById('lblVisionConfig').textContent = tr.configureVision;
+				document.getElementById('lblWalkthrough').textContent = tr.launchWalkthrough;
+				document.getElementById('lblOpenSettings').textContent = tr.openSettings;
 
 				document.getElementById('lblFetchModels').textContent = tr.fetchModels;
 				document.getElementById('lblTestConn').textContent = tr.testConn;

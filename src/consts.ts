@@ -1,4 +1,5 @@
 import { DC_AI_TOOLS_LIMIT } from './provider/tools/consts';
+import { splitContextWindow } from './tokenLimits';
 import type { ModelDefinition } from './types';
 
 /**
@@ -57,8 +58,7 @@ export const MODELS: ModelDefinition[] = [
 		family: 'dc-ai',
 		version: 'v1',
 		detail: 'Standard DC AI chat model',
-		maxInputTokens: 128000,
-		maxOutputTokens: 16384,
+		...splitContextWindow({ contextWindow: 128000, outputTokens: 16384 }),
 		capabilities: {
 			toolCalling: DC_AI_TOOLS_LIMIT,
 			imageInput: true,
@@ -72,8 +72,7 @@ export const MODELS: ModelDefinition[] = [
 		family: 'dc-ai',
 		version: 'v1',
 		detail: 'High capability reasoning model',
-		maxInputTokens: 128000,
-		maxOutputTokens: 16384,
+		...splitContextWindow({ contextWindow: 128000, outputTokens: 16384 }),
 		capabilities: {
 			toolCalling: DC_AI_TOOLS_LIMIT,
 			imageInput: true,
@@ -91,8 +90,7 @@ export const MODELS: ModelDefinition[] = [
 		family: 'dc-ai',
 		version: 'v1',
 		detail: 'OpenAI GPT-4o multimodal model',
-		maxInputTokens: 128000,
-		maxOutputTokens: 16384,
+		...splitContextWindow({ contextWindow: 128000, outputTokens: 16384 }),
 		capabilities: {
 			toolCalling: DC_AI_TOOLS_LIMIT,
 			imageInput: true,
@@ -106,8 +104,7 @@ export const MODELS: ModelDefinition[] = [
 		family: 'dc-ai',
 		version: 'v1',
 		detail: 'Anthropic Claude Opus 4.6 with adaptive thinking',
-		maxInputTokens: 200000,
-		maxOutputTokens: 128000,
+		...splitContextWindow({ contextWindow: 1000000, outputTokens: 128000 }),
 		capabilities: {
 			toolCalling: DC_AI_TOOLS_LIMIT,
 			imageInput: true,
@@ -126,8 +123,7 @@ export const MODELS: ModelDefinition[] = [
 		family: 'dc-ai',
 		version: 'v1',
 		detail: 'Anthropic Claude Sonnet 4.6 with adaptive thinking',
-		maxInputTokens: 200000,
-		maxOutputTokens: 128000,
+		...splitContextWindow({ contextWindow: 1000000, outputTokens: 128000 }),
 		capabilities: {
 			toolCalling: DC_AI_TOOLS_LIMIT,
 			imageInput: true,
@@ -146,8 +142,7 @@ export const MODELS: ModelDefinition[] = [
 		family: 'dc-ai',
 		version: 'v1',
 		detail: 'DeepSeek V4 Flash fast reasoning model',
-		maxInputTokens: 1000000,
-		maxOutputTokens: 384000,
+		...splitContextWindow({ contextWindow: 1000000, outputTokens: 384000 }),
 		capabilities: {
 			toolCalling: DC_AI_TOOLS_LIMIT,
 			imageInput: false,
@@ -165,8 +160,7 @@ export const MODELS: ModelDefinition[] = [
 		family: 'dc-ai',
 		version: 'v1',
 		detail: 'DeepSeek V4 Pro flagship reasoning model',
-		maxInputTokens: 1000000,
-		maxOutputTokens: 384000,
+		...splitContextWindow({ contextWindow: 1000000, outputTokens: 384000 }),
 		capabilities: {
 			toolCalling: DC_AI_TOOLS_LIMIT,
 			imageInput: false,
@@ -184,8 +178,7 @@ export const MODELS: ModelDefinition[] = [
 		family: 'dc-ai',
 		version: 'v1',
 		detail: 'Google Gemini 3.6 Flash multimodal reasoning model',
-		maxInputTokens: 1000000,
-		maxOutputTokens: 65536,
+		...splitContextWindow({ contextWindow: 1048576, outputTokens: 65536 }),
 		capabilities: {
 			toolCalling: DC_AI_TOOLS_LIMIT,
 			imageInput: true,
@@ -203,8 +196,7 @@ export const MODELS: ModelDefinition[] = [
 		family: 'dc-ai',
 		version: 'v1',
 		detail: 'Google Gemini 3.5 Flash multimodal reasoning model',
-		maxInputTokens: 1000000,
-		maxOutputTokens: 65536,
+		...splitContextWindow({ contextWindow: 1048576, outputTokens: 65536 }),
 		capabilities: {
 			toolCalling: DC_AI_TOOLS_LIMIT,
 			imageInput: true,
@@ -222,8 +214,7 @@ export const MODELS: ModelDefinition[] = [
 		family: 'dc-ai',
 		version: 'v1',
 		detail: 'Google Gemini 2.5 Flash multimodal reasoning model',
-		maxInputTokens: 1000000,
-		maxOutputTokens: 65536,
+		...splitContextWindow({ contextWindow: 1048576, outputTokens: 65536 }),
 		capabilities: {
 			toolCalling: DC_AI_TOOLS_LIMIT,
 			imageInput: true,
@@ -241,8 +232,7 @@ export const MODELS: ModelDefinition[] = [
 		family: 'dc-ai',
 		version: 'v1',
 		detail: 'Mistral Small 4 hybrid multimodal reasoning model',
-		maxInputTokens: 256000,
-		maxOutputTokens: 65536,
+		...splitContextWindow({ contextWindow: 262144, outputTokens: 65536 }),
 		capabilities: {
 			toolCalling: DC_AI_TOOLS_LIMIT,
 			imageInput: true,
@@ -261,8 +251,7 @@ export const MODELS: ModelDefinition[] = [
 		family: 'dc-ai',
 		version: 'v1',
 		detail: 'Mistral Medium 3.5 multimodal reasoning model',
-		maxInputTokens: 256000,
-		maxOutputTokens: 65536,
+		...splitContextWindow({ contextWindow: 262144, outputTokens: 65536 }),
 		capabilities: {
 			toolCalling: DC_AI_TOOLS_LIMIT,
 			imageInput: true,
@@ -281,8 +270,7 @@ export const MODELS: ModelDefinition[] = [
 		family: 'dc-ai',
 		version: 'v1',
 		detail: 'GPT 5.5 advanced model',
-		maxInputTokens: 200000,
-		maxOutputTokens: 65536,
+		...splitContextWindow({ contextWindow: 1050000, outputTokens: 65536 }),
 		capabilities: {
 			toolCalling: DC_AI_TOOLS_LIMIT,
 			imageInput: true,
@@ -300,8 +288,7 @@ export const MODELS: ModelDefinition[] = [
 		family: 'dc-ai',
 		version: 'v1',
 		detail: 'GPT 5.6 flagship model',
-		maxInputTokens: 1050000,
-		maxOutputTokens: 128000,
+		...splitContextWindow({ contextWindow: 1050000, outputTokens: 128000 }),
 		capabilities: {
 			toolCalling: DC_AI_TOOLS_LIMIT,
 			imageInput: true,
@@ -319,8 +306,7 @@ export const MODELS: ModelDefinition[] = [
 		family: 'dc-ai',
 		version: 'v1',
 		detail: 'GPT 5.6 Sol frontier research & coding flagship',
-		maxInputTokens: 1050000,
-		maxOutputTokens: 128000,
+		...splitContextWindow({ contextWindow: 1050000, outputTokens: 128000 }),
 		capabilities: {
 			toolCalling: DC_AI_TOOLS_LIMIT,
 			imageInput: true,
@@ -338,8 +324,7 @@ export const MODELS: ModelDefinition[] = [
 		family: 'dc-ai',
 		version: 'v1',
 		detail: 'GPT 5.6 Terra balanced professional model',
-		maxInputTokens: 1050000,
-		maxOutputTokens: 65536,
+		...splitContextWindow({ contextWindow: 1050000, outputTokens: 65536 }),
 		capabilities: {
 			toolCalling: DC_AI_TOOLS_LIMIT,
 			imageInput: true,
@@ -357,8 +342,7 @@ export const MODELS: ModelDefinition[] = [
 		family: 'dc-ai',
 		version: 'v1',
 		detail: 'GPT 5.6 Luna high-efficiency fast model',
-		maxInputTokens: 1050000,
-		maxOutputTokens: 65536,
+		...splitContextWindow({ contextWindow: 1050000, outputTokens: 65536 }),
 		capabilities: {
 			toolCalling: DC_AI_TOOLS_LIMIT,
 			imageInput: true,
@@ -376,8 +360,7 @@ export const MODELS: ModelDefinition[] = [
 		family: 'dc-ai',
 		version: 'v1',
 		detail: 'Google Gemini 2.5 Pro reasoning model',
-		maxInputTokens: 1000000,
-		maxOutputTokens: 65536,
+		...splitContextWindow({ contextWindow: 1000000, outputTokens: 65536 }),
 		capabilities: {
 			toolCalling: DC_AI_TOOLS_LIMIT,
 			imageInput: true,
@@ -395,8 +378,7 @@ export const MODELS: ModelDefinition[] = [
 		family: 'dc-ai',
 		version: 'v1',
 		detail: 'Qwen QwQ 32B reasoning model',
-		maxInputTokens: 128000,
-		maxOutputTokens: 16384,
+		...splitContextWindow({ contextWindow: 32768, outputTokens: 16384 }),
 		capabilities: {
 			toolCalling: DC_AI_TOOLS_LIMIT,
 			imageInput: true,

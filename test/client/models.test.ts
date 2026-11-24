@@ -7,6 +7,7 @@ import {
     isThinkingModel,
     isVisionModel,
 } from '../../src/client/models';
+import { DEFAULT_CONTEXT_WINDOW } from '../../src/tokenLimits';
 
 describe('models module', () => {
 	describe('isVisionModel', () => {
@@ -423,6 +424,62 @@ describe('models module', () => {
 				'DeepSeek V4 Flash',
 			);
 			expect(formatModelDisplayName('gpt-5.6-sol', 'gpt-5.6-sol')).toBe('GPT 5.6 Sol');
+		});
+	});
+
+	describe('context window mapping', () => {
+		async function mapModels(data: unknown[]) {
+			const mockFetch = vi.fn().mockResolvedValue({
+				ok: true,
+				json: async () => ({ data }),
+			});
+			vi.stubGlobal('fetch', mockFetch);
+
+			const models = await fetchEndpointModels('https://api.example.com/v1', 'test-key');
+			vi.unstubAllGlobals();
+			return models;
+		}
+
+		it('does not inflate the context size reported to Copilot', async () => {
+			// VS Code renders maxInputTokens + maxOutputTokens as the context size, so
+			// the pair must add up to context_length instead of exceeding it.
+			const [model] = await mapModels([{ id: 'gpt-6.2-astra', context_length: 1050000 }]);
+
+			expect(model.maxInputTokens + model.maxOutputTokens).toBe(1050000);
+			expect(model.maxInputTokens).toBeLessThan(1050000);
+		});
+
+		it('treats context_length as the total window and reserves max_tokens for output', async () => {
+			const [model] = await mapModels([
+				{ id: 'gpt-6.2-astra', context_length: 1050000, max_tokens: 128000 },
+			]);
+
+			expect(model.maxInputTokens).toBe(922000);
+			expect(model.maxOutputTokens).toBe(128000);
+			expect(model.maxInputTokens + model.maxOutputTokens).toBe(1050000);
+		});
+
+		it('clamps an output cap equal to the whole window', async () => {
+			// Regression: grok-4.7 reports output == context, which used to render 1M.
+			const [model] = await mapModels([{ id: 'grok-4.7', context_length: 500000, max_tokens: 500000 }]);
+
+			expect(model.maxInputTokens + model.maxOutputTokens).toBe(500000);
+			expect(model.maxOutputTokens).toBe(250000);
+		});
+
+		it('keeps an unusual window such as 512000 instead of rounding it up', async () => {
+			const [model] = await mapModels([
+				{ id: 'agnes-3.0-flash', context_length: 512000, max_tokens: 65536 },
+			]);
+
+			expect(model.maxInputTokens + model.maxOutputTokens).toBe(512000);
+			expect(model.maxInputTokens).toBe(446464);
+		});
+
+		it('falls back to the shared default window when the endpoint reports none', async () => {
+			const [model] = await mapModels([{ id: 'unknown-custom-model-xyz' }]);
+
+			expect(model.maxInputTokens + model.maxOutputTokens).toBe(DEFAULT_CONTEXT_WINDOW);
 		});
 	});
 });
