@@ -62,8 +62,15 @@ describe('reasoning request format', () => {
 			output_config: { effort: 'high' },
 		});
 		expect(buildReasoningRequestFields(claudeAdaptiveThinking, 'none', 'claude-opus-4-6')).toEqual(
-			{},
+			{ thinking: { type: 'disabled' } },
 		);
+		expect(
+			buildReasoningRequestFields(
+				{ ...claudeAdaptiveThinking, canDisable: false },
+				'none',
+				'claude-opus-4-7',
+			),
+		).toEqual({});
 	});
 
 	it('uses a bounded token budget for legacy Claude thinking', () => {

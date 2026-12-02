@@ -72,15 +72,14 @@ describe('toChatInfo provider model mapping', () => {
 		const gpt56Info = toChatInfo(gpt56!, true);
 
 		expect(gpt55Info.configurationSchema?.properties.reasoningEffort.enum).toEqual([
-			'none',
 			'low',
 			'medium',
 			'high',
 			'xhigh',
+			'max',
 		]);
 		expect(gpt55Info.configurationSchema?.properties.reasoningEffort.default).toBe('medium');
 		expect(gpt56Info.configurationSchema?.properties.reasoningEffort.enum).toEqual([
-			'none',
 			'low',
 			'medium',
 			'high',
@@ -109,7 +108,7 @@ describe('toChatInfo provider model mapping', () => {
 		expect(
 			toChatInfo(gemini25!, true).configurationSchema?.properties.reasoningEffort,
 		).toMatchObject({
-			enum: ['none', 'low', 'medium', 'high'],
+			enum: ['low', 'medium', 'high'],
 			default: 'medium',
 		});
 	});
@@ -137,12 +136,12 @@ describe('toChatInfo provider model mapping', () => {
 		const sonnet = MODELS.find((model) => model.id === 'claude-sonnet-4-6');
 
 		expect(toChatInfo(opus!, true).configurationSchema?.properties.reasoningEffort).toMatchObject({
-			enum: ['none', 'low', 'medium', 'high', 'max'],
+			enum: ['low', 'medium', 'high', 'max'],
 			default: 'high',
 		});
 		expect(toChatInfo(sonnet!, true).configurationSchema?.properties.reasoningEffort).toMatchObject(
 			{
-				enum: ['none', 'low', 'medium', 'high', 'max'],
+				enum: ['low', 'medium', 'high', 'max'],
 				default: 'medium',
 			},
 		);

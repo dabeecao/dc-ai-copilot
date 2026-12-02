@@ -1,4 +1,6 @@
 import type { CancellationToken } from 'vscode';
+import { getAllowPrivateBaseUrl } from '../config';
+import { safeFetch, validateBaseUrl } from '../endpoint';
 import { safeStringify } from '../json';
 import { logger } from '../logger';
 import type {
@@ -144,13 +146,16 @@ export class DcAiClient {
 		let latestUsage: DcAiUsage | undefined;
 
 		try {
+			const validatedBaseUrl = validateBaseUrl(this.baseUrl, {
+				allowPrivate: getAllowPrivateBaseUrl(),
+			});
 			// Request usage stats in streaming responses so we can calibrate token counting.
 			const requestBody = {
 				...request,
 				stream_options: { include_usage: true },
 			};
 
-			const response = await fetchWithRetry(`${this.baseUrl}/chat/completions`, {
+			const response = await fetchWithRetry(`${validatedBaseUrl}/chat/completions`, {
 				method: 'POST',
 				headers: {
 					'Content-Type': 'application/json',
@@ -392,11 +397,14 @@ export async function fetchWithRetry(
 	options: RequestInit,
 	maxRetries = 2,
 	initialDelayMs = 500,
+	fetchOptions?: { allowPrivate?: boolean },
 ): Promise<Response> {
+	const allowPrivate = fetchOptions?.allowPrivate ?? getAllowPrivateBaseUrl();
+	const validatedUrl = validateBaseUrl(url, { allowPrivate });
 	let lastError: unknown;
 	for (let attempt = 0; attempt <= maxRetries; attempt++) {
 		try {
-			const response = await fetch(url, options);
+			const response = await safeFetch(validatedUrl, options, { allowPrivate });
 			if (
 				response.ok ||
 				(response.status !== 429 &&

@@ -90,4 +90,17 @@ describe('reasoning ladders (dsh-dc-ai-api parity)', () => {
 		]);
 		expect(filterReasoningEfforts([])).toEqual([]);
 	});
+
+	it('matches dsh-dc-ai-api disable rules and Gemini snapshot prefix fallback', () => {
+		expect(vendorCanDisableThinking('qwen3-235b')).toBe(true);
+		expect(vendorCanDisableThinking('custom-other')).toBe(true);
+		expect(vendorCanDisableThinking('claude-opus-4-6')).toBe(false);
+		expect(vendorCanDisableThinking('glm-5.3')).toBe(false);
+		expect(getVendorReasoningEfforts('gemini-3.6-flash-preview-0425')).toEqual([
+			'minimal',
+			'low',
+			'medium',
+			'high',
+		]);
+	});
 });

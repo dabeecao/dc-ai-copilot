@@ -1,3 +1,5 @@
+import { getAllowPrivateBaseUrl } from '../config';
+import { safeFetch, validateBaseUrl } from '../endpoint';
 import { logger } from '../logger';
 
 /**
@@ -90,15 +92,20 @@ async function tryPaths(
 	apiKey: string,
 	signal: AbortSignal,
 	label: string,
+	allowPrivate: boolean,
 ): Promise<unknown> {
 	let lastError: Error | undefined;
 	for (const path of paths) {
 		try {
-			const response = await fetch(`${root}${path}`, {
-				method: 'GET',
-				headers: { Accept: 'application/json', Authorization: `Bearer ${apiKey}` },
-				signal,
-			});
+			const response = await safeFetch(
+				`${root}${path}`,
+				{
+					method: 'GET',
+					headers: { Accept: 'application/json', Authorization: `Bearer ${apiKey}` },
+					signal,
+				},
+				{ allowPrivate },
+			);
 			if (response.status === 404) {
 				lastError = new Error(`${label} returned HTTP 404`);
 				continue;
@@ -142,7 +149,9 @@ function object(value: unknown): Record<string, unknown> | undefined {
 
 /** Fetch and normalize subscription + usage from the gateway. */
 export async function fetchBillingInfo(baseUrl: string, apiKey: string): Promise<BillingInfo> {
-	const root = getGatewayRoot(baseUrl);
+	const allowPrivate = getAllowPrivateBaseUrl();
+	const validated = validateBaseUrl(baseUrl, { allowPrivate });
+	const root = getGatewayRoot(validated);
 	const controller = new AbortController();
 	const timeout = setTimeout(() => controller.abort(), BILLING_TIMEOUT_MS);
 	try {
@@ -154,6 +163,7 @@ export async function fetchBillingInfo(baseUrl: string, apiKey: string): Promise
 				apiKey,
 				controller.signal,
 				'Billing subscription',
+				allowPrivate,
 			),
 			tryPaths(
 				root,
@@ -161,6 +171,7 @@ export async function fetchBillingInfo(baseUrl: string, apiKey: string): Promise
 				apiKey,
 				controller.signal,
 				'Usage',
+				allowPrivate,
 			),
 		]);
 		if (subscriptionResult.status === 'rejected') {

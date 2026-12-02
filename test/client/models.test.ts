@@ -16,6 +16,7 @@ describe('models module', () => {
 			expect(isVisionModel({ id: 'glm-5', attachment: false })).toBe(false);
 			expect(isVisionModel({ id: 'deepseek-chat' })).toBe(false);
 			expect(isVisionModel({ id: 'deepseek-v4-flash' })).toBe(false);
+			expect(isVisionModel({ id: 'deepseek-v4.1-flash' })).toBe(false);
 			expect(isVisionModel({ id: 'deepseek-v4-pro' })).toBe(false);
 			expect(isVisionModel({ id: 'qwen-vl-max' })).toBe(true);
 			expect(isVisionModel({ id: 'custom-model', modalities: { input: ['text', 'image'] } })).toBe(
@@ -210,19 +211,19 @@ describe('models module', () => {
 			const [gpt5, gpt55, gpt56, custom] = models;
 
 			expect(gpt5.capabilities.thinking).toMatchObject({
-				supportedEfforts: ['minimal', 'low', 'medium', 'high'],
+				supportedEfforts: ['low', 'medium', 'high', 'xhigh', 'max'],
 				defaultEffort: 'medium',
 				canDisable: false,
 			});
 			expect(gpt55.capabilities.thinking).toMatchObject({
-				supportedEfforts: ['low', 'medium', 'high', 'xhigh'],
+				supportedEfforts: ['low', 'medium', 'high', 'xhigh', 'max'],
 				defaultEffort: 'medium',
-				canDisable: true,
+				canDisable: false,
 			});
 			expect(gpt56.capabilities.thinking).toMatchObject({
 				supportedEfforts: ['low', 'medium', 'high', 'xhigh', 'max'],
 				defaultEffort: 'medium',
-				canDisable: true,
+				canDisable: false,
 			});
 			expect(custom.capabilities.thinking).toMatchObject({
 				supportedEfforts: ['low', 'medium', 'high', 'xhigh'],
@@ -275,12 +276,12 @@ describe('models module', () => {
 			expect(gemini25Flash.capabilities.thinking).toMatchObject({
 				supportedEfforts: ['low', 'medium', 'high'],
 				defaultEffort: 'medium',
-				canDisable: true,
+				canDisable: false,
 			});
 			expect(gemini25Lite.capabilities.thinking).toMatchObject({
 				supportedEfforts: ['low', 'medium', 'high'],
-				defaultEffort: 'none',
-				canDisable: true,
+				defaultEffort: 'medium',
+				canDisable: false,
 			});
 
 			vi.unstubAllGlobals();
@@ -358,7 +359,7 @@ describe('models module', () => {
 			expect(opus46.capabilities.thinking).toMatchObject({
 				supportedEfforts: ['low', 'medium', 'high', 'max'],
 				defaultEffort: 'high',
-				canDisable: true,
+				canDisable: false,
 				reasoningRequestFormat: 'claude_adaptive',
 			});
 			expect(sonnet46.capabilities.thinking).toMatchObject({

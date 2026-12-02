@@ -21,8 +21,24 @@ export function getLanguage(): ExtensionLanguage {
  * Falls back to the default endpoint dc-ai.dabeecao.org when not configured.
  */
 export function getBaseUrl(): string {
-	const config = vscode.workspace.getConfiguration(CONFIG_SECTION);
-	return config.get<string>('baseUrl')?.trim() || DEFAULT_BASE_URL;
+	const config = vscode.workspace?.getConfiguration?.(CONFIG_SECTION);
+	return config?.get<string>('baseUrl')?.trim() || DEFAULT_BASE_URL;
+}
+
+/**
+ * Whether a loopback or private-network gateway base URL is permitted.
+ */
+export function getAllowPrivateBaseUrl(): boolean {
+	const config = vscode.workspace?.getConfiguration?.(CONFIG_SECTION);
+	return config?.get<boolean>('allowPrivateBaseUrl', false) ?? false;
+}
+
+/**
+ * Whether to enrich model capabilities from the public models.dev catalog.
+ */
+export function getUseModelsDev(): boolean {
+	const config = vscode.workspace?.getConfiguration?.(CONFIG_SECTION);
+	return config?.get<boolean>('useModelsDev', true) ?? true;
 }
 
 /**

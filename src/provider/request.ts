@@ -12,11 +12,7 @@ import {
 	type ModelConfigurationOptions,
 	type ThinkingEffort,
 } from './models';
-import {
-	getDefaultReasoningRequestFormat,
-	isClaudeAlwaysOnModel,
-	isClaudeOpus45Model,
-} from './reasoning';
+import { getDefaultReasoningRequestFormat, isClaudeOpus45Model } from './reasoning';
 import type { ConversationSegment } from './segment';
 import { prepareRequestTools } from './tools/request';
 import { resolveImageMessages, type VisionDescriber } from './vision';
@@ -166,7 +162,7 @@ export function buildReasoningRequestFields(
 
 	if (requestFormat === 'claude_adaptive') {
 		if (thinkingEffort === 'none') {
-			return isClaudeAlwaysOnModel(modelId) ? { thinking: { type: 'disabled' } } : {};
+			return thinkingCapability.canDisable ? { thinking: { type: 'disabled' } } : {};
 		}
 
 		return {

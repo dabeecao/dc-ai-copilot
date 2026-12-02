@@ -1,8 +1,9 @@
+import { getAllowPrivateBaseUrl, getUseModelsDev } from '../config';
+import { validateBaseUrl } from '../endpoint';
 import { logger } from '../logger';
 import {
 	isClaudeAdaptiveModel,
 	isClaudeManualModel,
-	isClaudeXhighModel,
 	isMistralReasoningModel,
 	normalizeModelId,
 } from '../provider/reasoning';
@@ -10,6 +11,7 @@ import { DC_AI_TOOLS_LIMIT } from '../provider/tools/consts';
 import { splitContextWindow } from '../tokenLimits';
 import {
 	filterReasoningEfforts,
+	getDefaultReasoningEffort,
 	getVendorReasoningEfforts,
 	vendorCanDisableThinking,
 } from '../provider/reasoningLadders';
@@ -51,8 +53,13 @@ export async function fetchEndpointModels(
 	baseUrl: string,
 	apiKey?: string,
 ): Promise<ModelDefinition[]> {
-	const cleanBaseUrl = baseUrl.trim().replace(/\/+$/u, '');
-	const url = cleanBaseUrl.endsWith('/models') ? cleanBaseUrl : `${cleanBaseUrl}/models`;
+	const validatedBaseUrl = validateBaseUrl(baseUrl, {
+		allowPrivate: getAllowPrivateBaseUrl(),
+	});
+	const url = validatedBaseUrl.endsWith('/models')
+		? validatedBaseUrl
+		: `${validatedBaseUrl}/models`;
+	const useModelsDev = getUseModelsDev();
 
 	const headers: Record<string, string> = {
 		Accept: 'application/json',
@@ -63,13 +70,15 @@ export async function fetchEndpointModels(
 	}
 
 	// Fetch or ensure models.dev catalog is ready (instant if cached)
-	const catalogPromise = Promise.race([
-		fetchModelsDevCatalog(),
-		new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 3500)),
-	]).catch((err) => {
-		logger.warn('Failed to load models.dev catalog:', err);
-		return undefined;
-	});
+	const catalogPromise = useModelsDev
+		? Promise.race([
+				fetchModelsDevCatalog(),
+				new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 3500)),
+			]).catch((err) => {
+				logger.warn('Failed to load models.dev catalog:', err);
+				return undefined;
+			})
+		: Promise.resolve(undefined);
 
 	logger.info(`Fetching model list from endpoint: ${url}`);
 	const controller = new AbortController();
@@ -97,16 +106,28 @@ export async function fetchEndpointModels(
 			return [];
 		}
 
-		const chatModels = items.filter((item) => isChatModel(item));
-		return chatModels.map((item) => mapOpenAIItemToModelDefinition(item));
+		const chatModels = items.filter((item) =>
+			isChatModel(item, useModelsDev ? lookupModelsDevSpec(item.id) : undefined),
+		);
+		return chatModels.map((item) => mapOpenAIItemToModelDefinition(item, useModelsDev));
 	} finally {
 		clearTimeout(timeoutId);
 	}
 }
 
-export function isChatModel(item: OpenAIModelItem): boolean {
+export function isChatModel(item: OpenAIModelItem, devSpec?: ModelsDevSpec): boolean {
 	if (!item || typeof item !== 'object' || !item.id || typeof item.id !== 'string') {
 		return false;
+	}
+	if (Array.isArray(item.supported_endpoints) && item.supported_endpoints.length > 0) {
+		const servesChat = item.supported_endpoints.some(
+			(ep) =>
+				typeof ep === 'string' &&
+				(ep.includes('chat/completions') || ep.replace(/\/+$/u, '').endsWith('/responses')),
+		);
+		if (!servesChat) {
+			return false;
+		}
 	}
 	const target = item.id.toLowerCase();
 	const excludedKeywords = [
@@ -118,6 +139,7 @@ export function isChatModel(item: OpenAIModelItem): boolean {
 		'voice',
 		'sound',
 		'music',
+		'transcribe',
 		'text-to-speech',
 		'speech-to-text',
 		// Embedding & Rerank & Moderation
@@ -128,8 +150,9 @@ export function isChatModel(item: OpenAIModelItem): boolean {
 		'reranker',
 		'vector',
 		'moderation',
-		// Image Generation & Editing
+		// Image & Video Generation
 		'image',
+		'imagine',
 		'dall-e',
 		'dalle',
 		'flux',
@@ -143,11 +166,26 @@ export function isChatModel(item: OpenAIModelItem): boolean {
 		'cogview',
 		'text-to-image',
 		'img-gen',
+		'veo',
+		'sora',
 	];
-	return !excludedKeywords.some((keyword) => target.includes(keyword));
+	if (excludedKeywords.some((keyword) => target.includes(keyword))) {
+		return false;
+	}
+	const outputModalities = devSpec?.modalities?.output;
+	if (
+		Array.isArray(outputModalities) &&
+		outputModalities.length > 0 &&
+		outputModalities.every((modality) => modality !== 'text')
+	) {
+		return false;
+	}
+	return true;
 }
 
-export function isVisionModel(item: OpenAIModelItem): boolean {
+const TEXT_ONLY_DESCRIPTION = /\btext[- ]only\b|\btext input\b/iu;
+
+export function isVisionModel(item: OpenAIModelItem, useModelsDev = true): boolean {
 	if (!item || typeof item !== 'object') {
 		return true;
 	}
@@ -180,6 +218,11 @@ export function isVisionModel(item: OpenAIModelItem): boolean {
 		}
 	}
 
+	// 2b. Gateway text-only description beats inherited models.dev base model entries
+	if (typeof item.description === 'string' && TEXT_ONLY_DESCRIPTION.test(item.description)) {
+		return false;
+	}
+
 	// 3. Check modalities structure (models.dev / OpenRouter schema on endpoint item)
 	if (typeof item.modalities === 'object' && item.modalities !== null) {
 		const modalities = item.modalities as { input?: unknown };
@@ -189,7 +232,7 @@ export function isVisionModel(item: OpenAIModelItem): boolean {
 	}
 
 	// 4. Look up in models.dev catalog
-	if (item.id) {
+	if (useModelsDev && item.id) {
 		const devSpec = lookupModelsDevSpec(item.id);
 		if (devSpec?.modalities?.input && Array.isArray(devSpec.modalities.input)) {
 			return (
@@ -218,8 +261,7 @@ export function isVisionModel(item: OpenAIModelItem): boolean {
 	const knownTextOnlyPatterns = [
 		'deepseek-chat',
 		'deepseek-v3',
-		'deepseek-v4-flash',
-		'deepseek-v4-pro',
+		'deepseek-v4',
 		'deepseek-r1',
 		'deepseek-coder',
 		'deepseek-reasoner',
@@ -235,7 +277,7 @@ export function isVisionModel(item: OpenAIModelItem): boolean {
 	return true;
 }
 
-export function isThinkingModel(item: OpenAIModelItem): boolean {
+export function isThinkingModel(item: OpenAIModelItem, useModelsDev = true): boolean {
 	if (!item || typeof item !== 'object') {
 		return false;
 	}
@@ -285,16 +327,23 @@ export function isThinkingModel(item: OpenAIModelItem): boolean {
 		return false;
 	}
 
-	// 3. Keep built-in profiles authoritative for known model families.
-	if (item.id && getKnownThinkingCapability(item.id)) {
-		return true;
-	}
-
-	// 4. Look up in models.dev catalog.
-	if (item.id) {
+	// 3. Look up in models.dev catalog.
+	if (useModelsDev && item.id) {
 		const devSpec = lookupModelsDevSpec(item.id);
 		if (devSpec?.reasoning !== undefined) {
 			return devSpec.reasoning;
+		}
+	}
+
+	// 4. Built-in reasoning families (Claude adaptive/manual, Mistral reasoning).
+	if (item.id) {
+		const normalized = normalizeModelId(item.id);
+		if (
+			isClaudeAdaptiveModel(normalized) ||
+			isClaudeManualModel(normalized) ||
+			isMistralReasoningModel(normalized)
+		) {
+			return true;
 		}
 	}
 
@@ -310,14 +359,17 @@ export function isThinkingModel(item: OpenAIModelItem): boolean {
 		'o4',
 		'o5',
 		'gpt-5',
+		'gpt-6',
 		'gemini-2.5-pro-thinking',
 		'gemini-2.5-pro',
 		'gemini-2.5-flash',
 		'gemini-3.',
 		'gemini-3-',
+		'gemini-4',
 		'deepseek-r1',
-		'deepseek-v4-flash',
-		'deepseek-v4-pro',
+		'deepseek-v4',
+		'grok-4',
+		'glm-5',
 		'mistral-small-latest',
 		'mistral-small-2603',
 		'mistral-medium-3-5',
@@ -326,17 +378,21 @@ export function isThinkingModel(item: OpenAIModelItem): boolean {
 		'sol',
 		'terra',
 		'luna',
+		'astra',
 	];
 
 	return reasoningKeywords.some((keyword) => target.includes(keyword));
 }
 
-function mapOpenAIItemToModelDefinition(item: OpenAIModelItem): ModelDefinition {
+function mapOpenAIItemToModelDefinition(
+	item: OpenAIModelItem,
+	useModelsDev = true,
+): ModelDefinition {
 	const id = item.id;
-	const devSpec = lookupModelsDevSpec(id);
+	const devSpec = useModelsDev ? lookupModelsDevSpec(id) : undefined;
 
-	const isReasoning = isThinkingModel(item);
-	const hasVision = isVisionModel(item);
+	const isReasoning = isThinkingModel(item, useModelsDev);
+	const hasVision = isVisionModel(item, useModelsDev);
 
 	const pricing = extractPricing(item, devSpec);
 	const priceCategory = computePriceCategory(pricing);
@@ -370,227 +426,43 @@ function mapOpenAIItemToModelDefinition(item: OpenAIModelItem): ModelDefinition 
 	};
 }
 
-const DEFAULT_REASONING_EFFORTS: readonly ReasoningEffort[] = ['low', 'medium', 'high', 'max'];
-
 function getThinkingCapability(item: OpenAIModelItem, provider?: string): ThinkingCapability {
-	const explicit = getExplicitThinkingCapability(item);
+	const explicit = getExplicitThinkingCapability(item, provider);
 	if (explicit) {
 		return explicit;
 	}
 
-	const known = getKnownThinkingCapability(item.id);
-	if (known) {
-		return known;
-	}
-
-	// Vendor-documented ladder (ported from dabeecao/dsh-dc-ai-api).  Used only
-	// when neither the gateway nor our curated per-model table has an opinion.
 	const vendorEfforts = getVendorReasoningEfforts(item.id, provider);
-	if (vendorEfforts && vendorEfforts.length > 0) {
-		return {
-			supportedEfforts: vendorEfforts,
-			defaultEffort: vendorEfforts.includes('medium') ? 'medium' : vendorEfforts[0],
-			canDisable: vendorCanDisableThinking(item.id, provider),
-		};
-	}
+	const canDisable = vendorCanDisableThinking(item.id, provider);
+	const defaultEffort = getDefaultReasoningEffort(item.id, vendorEfforts, provider);
+	const reasoningRequestFormat = getReasoningRequestFormat(item.id);
 
 	return {
-		supportedEfforts: DEFAULT_REASONING_EFFORTS,
-		defaultEffort: 'high',
-		canDisable: true,
+		supportedEfforts: vendorEfforts,
+		defaultEffort,
+		canDisable,
+		...(reasoningRequestFormat ? { reasoningRequestFormat } : {}),
 	};
-}
-
-function getKnownThinkingCapability(modelIdInput: string): ThinkingCapability | undefined {
-	const modelId = normalizeModelId(modelIdInput);
-	const claude = getClaudeThinkingCapability(modelId);
-	if (claude) {
-		return claude;
-	}
-	if (/^deepseek-v4-(?:flash|pro)(?:-|$)/u.test(modelId)) {
-		return {
-			supportedEfforts: ['low', 'high', 'max'],
-			defaultEffort: 'high',
-			canDisable: true,
-		};
-	}
-	if (/^mistral-small-(?:latest|2603)(?:-|$)/u.test(modelId)) {
-		return {
-			supportedEfforts: ['high'],
-			defaultEffort: 'high',
-			canDisable: true,
-			reasoningRequestFormat: 'reasoning_effort',
-		};
-	}
-	if (/^mistral-medium-(?:latest|3-5)(?:-|$)/u.test(modelId)) {
-		return {
-			supportedEfforts: ['high'],
-			defaultEffort: 'high',
-			canDisable: true,
-			reasoningRequestFormat: 'reasoning_effort',
-		};
-	}
-	if (/^gemini-3\.7-flash(?:-|$)/u.test(modelId)) {
-		return {
-			supportedEfforts: ['low', 'medium', 'high'],
-			defaultEffort: 'medium',
-			canDisable: false,
-		};
-	}
-	if (/^gemini-3\.6-flash(?:-|$)/u.test(modelId)) {
-		return {
-			supportedEfforts: ['minimal', 'low', 'medium', 'high'],
-			defaultEffort: 'medium',
-			canDisable: false,
-		};
-	}
-	if (/^gemini-3\.5-flash-lite(?:-|$)/u.test(modelId)) {
-		return {
-			supportedEfforts: ['minimal', 'low', 'medium', 'high'],
-			defaultEffort: 'minimal',
-			canDisable: false,
-		};
-	}
-	if (/^gemini-3\.5-flash(?:-|$)/u.test(modelId)) {
-		return {
-			supportedEfforts: ['minimal', 'low', 'medium', 'high'],
-			defaultEffort: 'medium',
-			canDisable: false,
-		};
-	}
-	if (/^gemini-3\.1-pro(?:-|$)/u.test(modelId)) {
-		return {
-			supportedEfforts: ['low', 'medium', 'high'],
-			defaultEffort: 'high',
-			canDisable: false,
-		};
-	}
-	if (/^gemini-3\.1-flash-lite(?:-|$)/u.test(modelId)) {
-		return {
-			supportedEfforts: ['minimal', 'low', 'medium', 'high'],
-			defaultEffort: 'minimal',
-			canDisable: false,
-		};
-	}
-	if (/^gemini-3-flash(?:-|$)/u.test(modelId)) {
-		return {
-			supportedEfforts: ['minimal', 'low', 'medium', 'high'],
-			defaultEffort: 'high',
-			canDisable: false,
-		};
-	}
-	if (/^gemini-3-pro(?:-|$)/u.test(modelId)) {
-		return {
-			supportedEfforts: ['low', 'high'],
-			defaultEffort: 'high',
-			canDisable: false,
-		};
-	}
-	if (/^gemini-2\.5-pro(?:-|$)/u.test(modelId)) {
-		return {
-			supportedEfforts: ['low', 'medium', 'high'],
-			defaultEffort: 'high',
-			canDisable: false,
-		};
-	}
-	if (/^gemini-2\.5-flash-lite(?:-|$)/u.test(modelId)) {
-		return {
-			supportedEfforts: ['low', 'medium', 'high'],
-			defaultEffort: 'none',
-			canDisable: true,
-		};
-	}
-	if (/^gemini-2\.5-flash(?:-|$)/u.test(modelId)) {
-		return {
-			supportedEfforts: ['low', 'medium', 'high'],
-			defaultEffort: 'medium',
-			canDisable: true,
-		};
-	}
-	if (modelId.includes('gpt-5.6')) {
-		return {
-			supportedEfforts: ['low', 'medium', 'high', 'xhigh', 'max'],
-			defaultEffort: 'medium',
-			canDisable: true,
-		};
-	}
-	if (modelId.includes('gpt-5.5-pro')) {
-		return {
-			supportedEfforts: ['medium', 'high', 'xhigh'],
-			defaultEffort: 'high',
-			canDisable: false,
-		};
-	}
-	if (modelId.includes('gpt-5.5')) {
-		return {
-			supportedEfforts: ['low', 'medium', 'high', 'xhigh'],
-			defaultEffort: 'medium',
-			canDisable: true,
-		};
-	}
-	if (/^gpt-5\.(?:1|2|4)(?:-|$)/u.test(modelId)) {
-		return {
-			supportedEfforts: ['low', 'medium', 'high', 'xhigh'],
-			defaultEffort: 'medium',
-			canDisable: true,
-		};
-	}
-	if (/^gpt-5(?:-|$)/u.test(modelId)) {
-		return {
-			supportedEfforts: ['minimal', 'low', 'medium', 'high'],
-			defaultEffort: 'medium',
-			canDisable: false,
-		};
-	}
-
-	return undefined;
 }
 
 function getKnownVisionCapability(modelIdInput: string): boolean | undefined {
 	const modelId = normalizeModelId(modelIdInput);
 
-	if (/^deepseek-(?:chat|v3|v4-(?:flash|pro)|r1|coder|reasoner)(?:-|$)/u.test(modelId)) {
+	if (/^deepseek-(?:chat|v3|v4(?:\.\d+)?-(?:flash|pro)|r1|coder|reasoner)(?:-|$)/u.test(modelId)) {
 		return false;
 	}
 
-	if (isMistralReasoningModel(modelId) || /^gemini-(?:2\.5|3)(?:[.-]|$)/u.test(modelId)) {
+	if (isMistralReasoningModel(modelId) || /^gemini-(?:2\.5|3|4)(?:[.-]|$)/u.test(modelId)) {
 		return true;
 	}
 
 	return undefined;
 }
 
-function getClaudeThinkingCapability(modelIdInput: string): ThinkingCapability | undefined {
-	const modelId = normalizeModelId(modelIdInput);
-	if (isClaudeAdaptiveModel(modelId)) {
-		const supportsXhigh = isClaudeXhighModel(modelId);
-		return {
-			supportedEfforts: supportsXhigh
-				? ['low', 'medium', 'high', 'xhigh', 'max']
-				: ['low', 'medium', 'high', 'max'],
-			defaultEffort: modelId.includes('sonnet-4-6') ? 'medium' : 'high',
-			// Keep the conservative default for always-on/newer models. Claude 4.6
-			// and Sonnet 5 explicitly support turning thinking off.
-			canDisable:
-				/^claude-(?:opus|sonnet)-4-6(?:-|$)/u.test(modelId) ||
-				/^claude-sonnet-5(?:-|$)/u.test(modelId),
-			reasoningRequestFormat: 'claude_adaptive',
-		};
-	}
-
-	if (isClaudeManualModel(modelId)) {
-		return {
-			supportedEfforts: ['low', 'medium', 'high', 'max'],
-			defaultEffort: 'high',
-			canDisable: true,
-			reasoningRequestFormat: 'claude_manual',
-		};
-	}
-
-	return undefined;
-}
-
-function getExplicitThinkingCapability(item: OpenAIModelItem): ThinkingCapability | undefined {
+function getExplicitThinkingCapability(
+	item: OpenAIModelItem,
+	provider?: string,
+): ThinkingCapability | undefined {
 	const rawOptions = [item.reasoning_options, item.reasoning_efforts, item.effort].find(
 		Array.isArray,
 	);
@@ -610,22 +482,17 @@ function getExplicitThinkingCapability(item: OpenAIModelItem): ThinkingCapabilit
 		return undefined;
 	}
 
-	const known = getKnownThinkingCapability(item.id);
 	const canDisable =
 		values.includes('none') ||
-		(!Array.isArray(rawOptions) &&
-			(known?.canDisable === true || vendorCanDisableThinking(item.id)));
+		(!Array.isArray(rawOptions) && vendorCanDisableThinking(item.id, provider));
 	const configuredDefault = item.default_reasoning_effort;
+	const vendorDefault = getDefaultReasoningEffort(item.id, supportedEfforts, provider);
 	const defaultEffort =
 		configuredDefault === 'none' && canDisable
 			? 'none'
 			: isReasoningEffort(configuredDefault) && supportedEfforts.includes(configuredDefault)
 				? configuredDefault
-				: known && supportedEfforts.includes(known.defaultEffort as ReasoningEffort)
-					? known.defaultEffort
-					: supportedEfforts.includes('medium')
-						? 'medium'
-						: supportedEfforts[0];
+				: vendorDefault;
 	const reasoningRequestFormat = getReasoningRequestFormat(item.id);
 
 	return {
@@ -637,10 +504,17 @@ function getExplicitThinkingCapability(item: OpenAIModelItem): ThinkingCapabilit
 }
 
 function getReasoningRequestFormat(modelId: string): ReasoningRequestFormat | undefined {
-	return (
-		getClaudeThinkingCapability(modelId)?.reasoningRequestFormat ??
-		(isMistralReasoningModel(modelId) ? 'reasoning_effort' : undefined)
-	);
+	const normalized = normalizeModelId(modelId);
+	if (isClaudeAdaptiveModel(normalized)) {
+		return 'claude_adaptive';
+	}
+	if (isClaudeManualModel(normalized)) {
+		return 'claude_manual';
+	}
+	if (isMistralReasoningModel(normalized)) {
+		return 'reasoning_effort';
+	}
+	return undefined;
 }
 
 function getCapabilityEfforts(item: OpenAIModelItem): ReasoningEffort[] {

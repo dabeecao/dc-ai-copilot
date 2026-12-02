@@ -111,7 +111,7 @@ export const MODELS: ModelDefinition[] = [
 			thinking: {
 				supportedEfforts: ['low', 'medium', 'high', 'max'],
 				defaultEffort: 'high',
-				canDisable: true,
+				canDisable: false,
 				reasoningRequestFormat: 'claude_adaptive',
 			},
 		},
@@ -130,7 +130,7 @@ export const MODELS: ModelDefinition[] = [
 			thinking: {
 				supportedEfforts: ['low', 'medium', 'high', 'max'],
 				defaultEffort: 'medium',
-				canDisable: true,
+				canDisable: false,
 				reasoningRequestFormat: 'claude_adaptive',
 			},
 		},
@@ -221,7 +221,7 @@ export const MODELS: ModelDefinition[] = [
 			thinking: {
 				supportedEfforts: ['low', 'medium', 'high'],
 				defaultEffort: 'medium',
-				canDisable: true,
+				canDisable: false,
 			},
 		},
 		requiresThinkingParam: true,
@@ -275,9 +275,9 @@ export const MODELS: ModelDefinition[] = [
 			toolCalling: DC_AI_TOOLS_LIMIT,
 			imageInput: true,
 			thinking: {
-				supportedEfforts: ['low', 'medium', 'high', 'xhigh'],
+				supportedEfforts: ['low', 'medium', 'high', 'xhigh', 'max'],
 				defaultEffort: 'medium',
-				canDisable: true,
+				canDisable: false,
 			},
 		},
 		requiresThinkingParam: true,
@@ -295,7 +295,7 @@ export const MODELS: ModelDefinition[] = [
 			thinking: {
 				supportedEfforts: ['low', 'medium', 'high', 'xhigh', 'max'],
 				defaultEffort: 'medium',
-				canDisable: true,
+				canDisable: false,
 			},
 		},
 		requiresThinkingParam: true,
@@ -313,7 +313,7 @@ export const MODELS: ModelDefinition[] = [
 			thinking: {
 				supportedEfforts: ['low', 'medium', 'high', 'xhigh', 'max'],
 				defaultEffort: 'medium',
-				canDisable: true,
+				canDisable: false,
 			},
 		},
 		requiresThinkingParam: true,
@@ -331,7 +331,7 @@ export const MODELS: ModelDefinition[] = [
 			thinking: {
 				supportedEfforts: ['low', 'medium', 'high', 'xhigh', 'max'],
 				defaultEffort: 'medium',
-				canDisable: true,
+				canDisable: false,
 			},
 		},
 		requiresThinkingParam: true,
@@ -349,7 +349,7 @@ export const MODELS: ModelDefinition[] = [
 			thinking: {
 				supportedEfforts: ['low', 'medium', 'high', 'xhigh', 'max'],
 				defaultEffort: 'medium',
-				canDisable: true,
+				canDisable: false,
 			},
 		},
 		requiresThinkingParam: true,

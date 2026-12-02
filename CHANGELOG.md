@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.2
+
+### Security
+
+- **URL & SSRF validation** — added `validateBaseUrl` and `safeFetch` for gateway and `models.dev` requests: enforces `https` for public hosts, blocks embedded URL credentials, rejects loopback/private literals unless `dc-ai-copilot.allowPrivateBaseUrl` is enabled, and revalidates redirects hop by hop.
+- **Removed legacy DeepSeek host constant** — removed stale `OFFICIAL_DC_AI_API_HOST = 'api.deepseek.com'` from `src/endpoint.ts`.
+
+### Model capabilities & improvements
+
+- **`models.dev` enrichment** — fetches and caches `https://models.dev/api.json` (6-hour TTL with ETag) to enrich context/output limits, vision support, and reasoning metadata (toggleable via `dc-ai-copilot.useModelsDev`).
+- **Aligned per-family reasoning ladders** — synced effort ladders across DeepSeek, OpenAI, Google Gemini (per-model, including `xhigh` on `gemini-4-neon` and `gemini-4-hydrogen`), Anthropic Claude (4.6+ adaptive vs 4.0–4.5 manual budgets), xAI Grok (4.6+ `xhigh`), and Zhipu GLM.
+- **Unified README** — documented all configuration flags, commands, security defaults, and cross-links across `dsh-dc-ai-api`, `dc-ai-copilot`, and `agy-dc-ai`.
+
 ## 0.1.1
 
 ### Bug fixes

@@ -1,17 +1,14 @@
 import type { ReasoningEffort } from '../types';
-import { normalizeModelId } from './reasoning';
+import { isClaudeManualModel, normalizeModelId } from './reasoning';
 
 /**
- * Vendor-documented reasoning effort ladders, ported from the DC AI gateway
- * plugin (`dabeecao/dsh-dc-ai-api`, lib/catalog.js).  The gateway serves many
- * vendors behind one OpenAI-compatible endpoint, so a model's ladder is a
- * vendor fact — not something to probe at request time.  Advertising a level
- * the vendor does not document makes the gateway reject the request (often as
- * a misleading HTTP 502 "all upstream providers failed").
+ * Vendor-documented reasoning effort ladders, aligned with the canonical
+ * DC AI gateway specification (`dabeecao/dsh-dc-ai-api`, lib/catalog.js).
  *
- * `none` appears only where the vendor has a spelling that actually disables
- * thinking.  Elsewhere the ladder starts at the lowest real level: omitting the
- * field would silently fall back to the vendor's default (thinking ON).
+ * `none` appears only where the vendor documents a spelling that actually
+ * disables thinking (`deepseek` via `none`, or `qwen`/`other` toggle).
+ * Elsewhere the ladder starts at the lowest real level: omitting the field
+ * would silently fall back to the vendor's default (thinking ON).
  */
 
 const ALL_EFFORTS: readonly ReasoningEffort[] = [
@@ -38,6 +35,7 @@ const FAMILY_EFFORTS: Readonly<Record<string, readonly ReasoningEffort[]>> = {
 	// Z.AI GLM 5.3: exactly low/high/max, thinking cannot be disabled.
 	glm: ['low', 'high', 'max'],
 	// Qwen and unrecognised vendors document a toggle, not an effort scale.
+	qwen: ['high'],
 	other: ['high'],
 };
 
@@ -53,7 +51,7 @@ const MODEL_EFFORT_OVERRIDES: Readonly<Record<string, readonly ReasoningEffort[]
 
 /**
  * Gemini publishes a per-model "Levels Supported" table (aistudio.google.com/
- * docs/thinking).  xhigh exists only on gemini-4-neon / gemini-4-hydrogen;
+ * docs/thinking). xhigh exists only on gemini-4-neon / gemini-4-hydrogen;
  * minimal belongs to the Flash/Flash-Lite lines, never Gemini 4.
  * Unknown/new Gemini ids fall back to the three levels every Gemini 4 accepts.
  */
@@ -74,6 +72,25 @@ const GEMINI_LEVELS: Readonly<Record<string, readonly ReasoningEffort[]>> = {
 	'gemini-2.5-flash': ['low', 'medium', 'high'],
 	'gemini-2.5-flash-lite': ['low', 'medium', 'high'],
 	'gemini-robotics-er-2-preview': ['minimal', 'low', 'medium', 'high'],
+};
+
+const GEMINI_DEFAULTS: Readonly<Record<string, ReasoningEffort>> = {
+	'gemini-4-carbon': 'medium',
+	'gemini-4-argon': 'medium',
+	'gemini-4-neon': 'high',
+	'gemini-4-hydrogen': 'high',
+	'gemini-3.8-flash': 'medium',
+	'gemini-3.6-flash': 'medium',
+	'gemini-3.5-flash-lite': 'minimal',
+	'gemini-3.1-pro-preview': 'high',
+	'gemini-3.1-flash-lite': 'minimal',
+	'gemini-3.1-flash-lite-image': 'minimal',
+	'gemini-3-flash-preview': 'high',
+	'gemini-3-pro-preview': 'high',
+	'gemini-2.5-pro': 'high',
+	'gemini-2.5-flash': 'medium',
+	'gemini-2.5-flash-lite': 'medium',
+	'gemini-robotics-er-2-preview': 'high',
 };
 
 export type ModelFamily =
@@ -120,38 +137,78 @@ export function getModelFamily(modelIdInput: string, provider?: string): ModelFa
 	if (id.includes('glm') || vendor === 'zhipuai' || vendor === 'z-ai') {
 		return 'glm';
 	}
-	if (id.includes('qwen') || vendor === 'alibaba') {
+	if (id.includes('qwen') || id.includes('qwq') || vendor === 'alibaba') {
 		return 'qwen';
 	}
 	return 'other';
 }
 
+function lookupGeminiTable<T>(table: Readonly<Record<string, T>>, id: string): T | undefined {
+	if (table[id] !== undefined) {
+		return table[id];
+	}
+	let bestKey = '';
+	for (const key of Object.keys(table)) {
+		if (id.startsWith(`${key}-`) && key.length > bestKey.length) {
+			bestKey = key;
+		}
+	}
+	return bestKey ? table[bestKey] : undefined;
+}
+
 /**
  * Resolve the documented reasoning-effort ladder for a model id.
- * Returns `undefined` when no vendor ladder is known, so callers can keep
- * preferring explicit endpoint metadata over these derived defaults.
  */
 export function getVendorReasoningEfforts(
 	modelIdInput: string,
 	provider?: string,
-): readonly ReasoningEffort[] | undefined {
+): readonly ReasoningEffort[] {
 	const id = normalizeModelId(modelIdInput);
 	const family = getModelFamily(id, provider);
 	if (family === 'gemini') {
-		return GEMINI_LEVELS[id] ?? FAMILY_EFFORTS.gemini;
+		return lookupGeminiTable(GEMINI_LEVELS, id) ?? FAMILY_EFFORTS.gemini;
 	}
 	const override = MODEL_EFFORT_OVERRIDES[id];
 	if (override) {
 		return override;
 	}
-	// Models that accept `none` are handled by the request builder's
-	// canDisable flag; the ladder itself lists real levels only.
+	if (isClaudeManualModel(id)) {
+		return ['low', 'medium', 'high', 'max'];
+	}
 	return FAMILY_EFFORTS[family];
 }
 
-/** Whether the vendor documents a spelling that truly disables thinking. */
+/** Whether the vendor documents a spelling or toggle that disables thinking. */
 export function vendorCanDisableThinking(modelIdInput: string, provider?: string): boolean {
-	return getModelFamily(modelIdInput, provider) === 'deepseek';
+	const family = getModelFamily(modelIdInput, provider);
+	return family === 'deepseek' || family === 'qwen' || family === 'other';
+}
+
+/** Default reasoning effort for a model, matching vendor documentation. */
+export function getDefaultReasoningEffort(
+	modelIdInput: string,
+	supportedEfforts: readonly ReasoningEffort[],
+	provider?: string,
+): ReasoningEffort {
+	const id = normalizeModelId(modelIdInput);
+	const family = getModelFamily(id, provider);
+
+	let preferred: ReasoningEffort | undefined;
+	if (family === 'gemini') {
+		preferred = lookupGeminiTable(GEMINI_DEFAULTS, id);
+	} else if (family === 'claude') {
+		preferred = id.includes('sonnet-4-6') ? 'medium' : 'high';
+	} else if (family === 'deepseek') {
+		preferred = 'high';
+	}
+
+	if (preferred && supportedEfforts.includes(preferred)) {
+		return preferred;
+	}
+	if (supportedEfforts.includes('medium')) {
+		return 'medium';
+	}
+	return supportedEfforts[0] ?? 'high';
 }
 
 /** Keep only known effort tokens, in the canonical vendor order. */

@@ -133,4 +133,47 @@ describe('modelsDev module', () => {
 		expect(spec?.name).toBe('Mock Model');
 		expect(isVisionModel({ id: 'mock-model' })).toBe(false);
 	});
+
+	it('normalizes dotted model ids to match hyphenated models.dev entries and rejects empty catalogs', async () => {
+		const emptyFetch = vi.fn().mockResolvedValue({
+			ok: true,
+			status: 200,
+			headers: new Headers(),
+			json: async () => ({ emptyProvider: { models: {} } }),
+		});
+		vi.stubGlobal('fetch', emptyFetch);
+		const emptyCatalog = await fetchModelsDevCatalog(true);
+		expect(emptyCatalog.size).toBe(0);
+
+		const populatedFetch = vi.fn().mockResolvedValue({
+			ok: true,
+			status: 200,
+			headers: new Headers({ etag: '"v1"' }),
+			json: async () => ({
+				deepseek: {
+					models: {
+						'deepseek-v4-1-flash': {
+							id: 'deepseek-v4-1-flash',
+							name: 'DeepSeek V4.1 Flash',
+							modalities: { input: ['text'], output: ['text'] },
+							reasoning: true,
+						},
+					},
+				},
+			}),
+		});
+		vi.stubGlobal('fetch', populatedFetch);
+		const catalog = await fetchModelsDevCatalog(true);
+		expect(catalog.size).toBeGreaterThan(0);
+
+		const matched = lookupModelsDevSpec('deepseek-v4.1-flash');
+		expect(matched?.id).toBe('deepseek-v4-1-flash');
+		expect(isVisionModel({ id: 'deepseek-v4.1-flash' })).toBe(false);
+		expect(
+			isVisionModel({
+				id: 'gpt-4o',
+				description: 'A text-only finetune',
+			}),
+		).toBe(false);
+	});
 });
