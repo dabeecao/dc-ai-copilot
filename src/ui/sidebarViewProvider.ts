@@ -15,6 +15,7 @@ import { validateBaseUrl } from '../endpoint';
 import { logger } from '../logger';
 import type { BillingInfo } from '../provider/billing';
 import { fetchBillingInfo } from '../provider/billing';
+import { checkForUpdate, normalizeVersion, type UpdateCheckResult } from '../client/updates';
 import type { DcAiChatProvider } from '../provider';
 import type { ModelDefinition } from '../types';
 
@@ -30,6 +31,11 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 	private billingLoading = false;
 	private billingInFlight: Promise<void> | undefined;
 	private billingAutoLoaded = false;
+	private updateInfo: UpdateCheckResult | undefined;
+	private updateError: string | undefined;
+	private updateLoading = false;
+	private updateInFlight: Promise<void> | undefined;
+	private updateAutoChecked = false;
 
 	constructor(
 		private readonly context: vscode.ExtensionContext,
@@ -67,6 +73,10 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 		if (!this.billingAutoLoaded) {
 			this.billingAutoLoaded = true;
 			void this.loadBilling();
+		}
+		if (!this.updateAutoChecked) {
+			this.updateAutoChecked = true;
+			void this.checkUpdates(false);
 		}
 
 		webviewView.webview.onDidReceiveMessage(async (data) => {
@@ -240,6 +250,17 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 					await this.loadBilling();
 					break;
 				}
+				case 'checkUpdates': {
+					await this.checkUpdates(true);
+					break;
+				}
+				case 'openUpdateUrl': {
+					const targetUrl = typeof data.url === 'string' ? data.url.trim() : '';
+					if (/^https:\/\/github\.com\/dabeecao\/dc-ai-copilot\//iu.test(targetUrl)) {
+						await vscode.env.openExternal(vscode.Uri.parse(targetUrl));
+					}
+					break;
+				}
 				case 'openSettings': {
 					await vscode.commands.executeCommand('dc-ai-copilot.openSettings');
 					break;
@@ -277,6 +298,65 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 				this.billingInFlight = undefined;
 			});
 		this.billingInFlight = request;
+		await request;
+		await this.refreshWebviewState();
+	}
+
+	/** Check GitHub Releases for a newer version of dc-ai-copilot (never throws). */
+	public async checkUpdates(force: boolean): Promise<void> {
+		if (this.updateInFlight) {
+			await this.updateInFlight;
+			if (!force) {
+				return;
+			}
+		}
+
+		const currentVersion = String(this.context.extension.packageJSON?.version ?? '0.0.0');
+		this.updateLoading = true;
+		this.updateError = undefined;
+		await this.refreshWebviewState();
+
+		const request = checkForUpdate(currentVersion, { force })
+			.then((res) => {
+				this.updateInfo = res;
+				if (force) {
+					if (res.updateAvailable) {
+						const openLabel = t('update.openRelease');
+						const dlLabel = t('update.downloadVsix');
+						const actions = res.vsixDownloadUrl ? [openLabel, dlLabel] : [openLabel];
+						void vscode.window
+							.showInformationMessage(
+								t('update.availableMessage', res.currentVersion, res.latestVersion),
+								...actions,
+							)
+							.then((choice) => {
+								if (choice === openLabel) {
+									void vscode.env.openExternal(vscode.Uri.parse(res.releaseUrl));
+								} else if (choice === dlLabel && res.vsixDownloadUrl) {
+									void vscode.env.openExternal(vscode.Uri.parse(res.vsixDownloadUrl));
+								}
+							});
+					} else {
+						void vscode.window.showInformationMessage(
+							t('update.upToDateMessage', res.currentVersion),
+						);
+					}
+				}
+			})
+			.catch((error) => {
+				const msg = error instanceof Error ? error.message : String(error);
+				this.updateError = msg;
+				logger.warn('DC AI update check failed:', error);
+				if (force) {
+					void vscode.window.showErrorMessage(t('update.checkFailedMessage', msg));
+				}
+			})
+			.finally(() => {
+				this.updateLoading = false;
+				this.updateInFlight = undefined;
+			});
+
+		this.updateInFlight = request;
 		await request;
 		await this.refreshWebviewState();
 	}
@@ -333,6 +413,12 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 						: undefined,
 					billingLoading: this.billingLoading,
 					billingError: this.billingError,
+					extensionVersion: normalizeVersion(
+						String(this.context.extension.packageJSON?.version ?? '0.0.0'),
+					),
+					updateInfo: this.updateInfo,
+					updateLoading: this.updateLoading,
+					updateError: this.updateError,
 					models: cachedModels
 						.filter((m) => m && typeof m === 'object')
 						.map((m) => ({
@@ -406,6 +492,14 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 						billingCostCol: t('sidebar.billingCostCol'),
 						billingCurrent: t('sidebar.billingCurrent'),
 						billingUpdated: t('sidebar.billingUpdated', '{0}'),
+						updates: t('sidebar.updates'),
+						checkUpdates: t('sidebar.checkUpdates'),
+						checkingUpdates: t('sidebar.checkingUpdates'),
+						updateUpToDate: t('sidebar.updateUpToDate', '{0}'),
+						updateAvailable: t('sidebar.updateAvailable', '{0}', '{1}'),
+						updateFailed: t('sidebar.updateFailed', '{0}'),
+						openRelease: t('sidebar.openRelease'),
+						downloadVsix: t('sidebar.downloadVsix'),
 					},
 				},
 			});
@@ -820,8 +914,34 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 		</button>
 	</div>
 
+	<h3 id="hdrUpdates">Updates</h3>
+	<div class="section-card">
+		<div class="row-flex">
+			<span id="updateStatus" class="text-muted">—</span>
+			<span id="updateVersionBadge" class="tag">v—</span>
+		</div>
+		<div class="btn-group" style="margin-top: 6px;">
+			<button id="btnCheckUpdates" class="btn secondary">
+				<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M8 2.2a5.8 5.8 0 1 0 5.5 7.6h-1.9A3.9 3.9 0 1 1 8 4.1c1 0 1.9.4 2.6 1l-1.5 1.5h4.3V2.3l-1.5 1.5A5.8 5.8 0 0 0 8 2.2z"/></svg>
+				<span id="lblCheckUpdates">Check for Updates</span>
+			</button>
+		</div>
+		<div id="updateActions" class="btn-group" style="margin-top: 6px; display: none;">
+			<button id="btnOpenRelease" class="btn">
+				<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.5 2h4.5v4.5h-1.5V4.56L7.53 9.53 6.47 8.47 11.44 3.5H9.5V2z"/><path d="M3.5 3.5H7V5H4v7h7V9h1.5v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z"/></svg>
+				<span id="lblOpenRelease">Open Release</span>
+			</button>
+			<button id="btnDownloadVsix" class="btn secondary" style="display: none;">
+				<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7.25 2h1.5v6.44l2.22-2.22 1.06 1.06L8 11.31 3.97 7.28l1.06-1.06 2.22 2.22V2z"/><path d="M2.5 11.5H4v1.5h8v-1.5h1.5V13a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 13v-1.5z"/></svg>
+				<span id="lblDownloadVsix">Download VSIX</span>
+			</button>
+		</div>
+	</div>
+
 	<script nonce="${nonce}">
 		const vscode = acquireVsCodeApi();
+		let currentReleaseUrl = '';
+		let currentVsixUrl = '';
 
 		vscode.postMessage({ type: 'ready' });
 
@@ -881,6 +1001,9 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 
 				document.getElementById('lblFetchModels').textContent = tr.fetchModels;
 				document.getElementById('lblTestConn').textContent = tr.testConn;
+				document.getElementById('hdrUpdates').textContent = tr.updates;
+				document.getElementById('lblOpenRelease').textContent = tr.openRelease;
+				document.getElementById('lblDownloadVsix').textContent = tr.downloadVsix;
 			}
 
 			if (state.hasKey) {
@@ -929,6 +1052,51 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 			}
 
 			renderBilling(state);
+			renderUpdates(state);
+		}
+
+		function renderUpdates(state) {
+			const tr = state.translations || {};
+			const badge = document.getElementById('updateVersionBadge');
+			const status = document.getElementById('updateStatus');
+			const btn = document.getElementById('btnCheckUpdates');
+			const lbl = document.getElementById('lblCheckUpdates');
+			const actions = document.getElementById('updateActions');
+			const btnVsix = document.getElementById('btnDownloadVsix');
+
+			badge.textContent = state.extensionVersion || 'v—';
+			btn.disabled = Boolean(state.updateLoading);
+			lbl.textContent = state.updateLoading ? (tr.checkingUpdates || 'Checking...') : (tr.checkUpdates || 'Check for Updates');
+
+			currentReleaseUrl = state.updateInfo?.releaseUrl || '';
+			currentVsixUrl = state.updateInfo?.vsixDownloadUrl || '';
+
+			if (state.updateLoading) {
+				status.textContent = tr.checkingUpdates || 'Checking...';
+				actions.style.display = 'none';
+				return;
+			}
+			if (state.updateError) {
+				status.textContent = (tr.updateFailed || 'Check failed: {0}').replace('{0}', state.updateError);
+				actions.style.display = 'none';
+				return;
+			}
+			const u = state.updateInfo;
+			if (!u) {
+				status.textContent = state.extensionVersion || '—';
+				actions.style.display = 'none';
+				return;
+			}
+			if (u.updateAvailable) {
+				status.textContent = (tr.updateAvailable || 'Update available: {0} → {1}')
+					.replace('{0}', u.currentVersion)
+					.replace('{1}', u.latestVersion);
+				actions.style.display = 'flex';
+				btnVsix.style.display = currentVsixUrl ? '' : 'none';
+			} else {
+				status.textContent = (tr.updateUpToDate || 'Up to date ({0}).').replace('{0}', u.latestVersion || u.currentVersion);
+				actions.style.display = 'none';
+			}
 		}
 
 		function formatUsd(value) {
@@ -1079,6 +1247,19 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 		});
 		document.getElementById('btnOpenSettings').addEventListener('click', () => {
 			vscode.postMessage({ type: 'openSettings' });
+		});
+		document.getElementById('btnCheckUpdates').addEventListener('click', () => {
+			vscode.postMessage({ type: 'checkUpdates' });
+		});
+		document.getElementById('btnOpenRelease').addEventListener('click', () => {
+			if (currentReleaseUrl) {
+				vscode.postMessage({ type: 'openUpdateUrl', url: currentReleaseUrl });
+			}
+		});
+		document.getElementById('btnDownloadVsix').addEventListener('click', () => {
+			if (currentVsixUrl) {
+				vscode.postMessage({ type: 'openUpdateUrl', url: currentVsixUrl });
+			}
 		});
 	</script>
 </body>

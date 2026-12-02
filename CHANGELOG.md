@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.3
+
+### Improvements
+
+- **GitHub Releases update checker** — added `src/client/updates.ts` to query `dabeecao/dc-ai-copilot` latest releases with a 30-minute in-memory cache and strict HTTPS GitHub URL validation.
+- **`DC AI: Check for Updates` command** — added `dc-ai-copilot.checkForUpdates` to the Command Palette with release/VSIX quick-action links.
+- **Sidebar Control Panel Updates section** — auto-checks on open and adds an **Updates** card with current version badge, **Check for Updates**, **Open Release**, and **Download VSIX** buttons (with matching 12×12 icons) in both English and Vietnamese.
+
 ## 0.1.2
 
 ### Security

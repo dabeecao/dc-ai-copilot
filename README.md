@@ -54,7 +54,7 @@ Assign Vision Proxy to specific models (`dc-ai-copilot.visionProxy.enabledModels
 Open **DC AI Settings** in the VS Code Activity Bar to view the **DC AI Control Panel** (bilingual EN/VI):
 - Current window quota with live reset countdown, daily quota & usage rate, spendable balance, and recent window cost history (`/v1/dashboard/billing/subscription`, `/v1/usage`).
 - Missing values render as `—` rather than fabricated zeros.
-- Inline toggles for API key status, base URL, private URL opt-in, `models.dev` enrichment, Vision Proxy, and language.
+- Inline toggles for API key status, base URL, private URL opt-in, `models.dev` enrichment, Vision Proxy, language, and GitHub Releases update checks.
 
 ### Security & URL Validation
 - **Keychain storage:** API keys are saved in VS Code `SecretStorage`, never in workspace settings files, and masked in logs.
@@ -106,6 +106,7 @@ Open **DC AI Settings** in the VS Code Activity Bar to view the **DC AI Control 
 - `DC AI: Open Settings` (`dc-ai-copilot.openSettings`)
 - `DC AI: Show Logs` (`dc-ai-copilot.showLogs`)
 - `DC AI: Open Request Dumps Folder` (`dc-ai-copilot.openRequestDumpsFolder`)
+- `DC AI: Check for Updates` (`dc-ai-copilot.checkForUpdates`)
 
 ---
 

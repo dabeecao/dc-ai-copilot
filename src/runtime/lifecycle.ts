@@ -13,10 +13,10 @@ let activeProvider: DcAiChatProvider | undefined;
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
 	await initializeDiagnostics(context);
-	registerCommands(context);
+	const sidebarProvider = new DcAiSidebarViewProvider(context, () => activeProvider);
+	registerCommands(context, () => sidebarProvider.checkUpdates(true));
 	registerActionUrls(context);
 
-	const sidebarProvider = new DcAiSidebarViewProvider(context, () => activeProvider);
 	context.subscriptions.push(
 		vscode.window.registerWebviewViewProvider(DcAiSidebarViewProvider.viewType, sidebarProvider),
 	);

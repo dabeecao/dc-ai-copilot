@@ -238,6 +238,21 @@ const vi: Translations = {
 	'sidebar.billingCostCol': 'Chi phí (USD)',
 	'sidebar.billingCurrent': 'Hiện tại',
 	'sidebar.billingUpdated': 'Cập nhật lúc {0}',
+
+	// Updates
+	'sidebar.updates': 'Cập nhật',
+	'sidebar.checkUpdates': 'Kiểm tra Cập nhật',
+	'sidebar.checkingUpdates': 'Đang kiểm tra...',
+	'sidebar.updateUpToDate': 'Đang dùng bản mới nhất ({0}).',
+	'sidebar.updateAvailable': 'Có bản mới: {0} → {1}',
+	'sidebar.updateFailed': 'Kiểm tra thất bại: {0}',
+	'sidebar.openRelease': 'Xem Release',
+	'sidebar.downloadVsix': 'Tải VSIX',
+	'update.availableMessage': 'Đã có bản DC AI mới {1} (đang dùng {0}).',
+	'update.upToDateMessage': 'DC AI cho Copilot Chat đang ở phiên bản mới nhất ({0}).',
+	'update.checkFailedMessage': 'Không thể kiểm tra cập nhật DC AI: {0}',
+	'update.openRelease': 'Mở trang Release',
+	'update.downloadVsix': 'Tải file VSIX',
 };
 
 const en: Translations = {
@@ -448,6 +463,21 @@ const en: Translations = {
 	'sidebar.billingCostCol': 'Cost (USD)',
 	'sidebar.billingCurrent': 'Current',
 	'sidebar.billingUpdated': 'Updated at {0}',
+
+	// Updates
+	'sidebar.updates': 'Updates',
+	'sidebar.checkUpdates': 'Check for Updates',
+	'sidebar.checkingUpdates': 'Checking...',
+	'sidebar.updateUpToDate': 'Up to date ({0}).',
+	'sidebar.updateAvailable': 'Update available: {0} → {1}',
+	'sidebar.updateFailed': 'Check failed: {0}',
+	'sidebar.openRelease': 'Open Release',
+	'sidebar.downloadVsix': 'Download VSIX',
+	'update.availableMessage': 'DC AI update available: {1} (current {0}).',
+	'update.upToDateMessage': 'DC AI for Copilot Chat is up to date ({0}).',
+	'update.checkFailedMessage': 'Failed to check for DC AI updates: {0}',
+	'update.openRelease': 'Open Release',
+	'update.downloadVsix': 'Download VSIX',
 };
 
 /**

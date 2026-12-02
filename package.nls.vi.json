@@ -8,6 +8,7 @@
   "dc-ai-copilot.command.openSettings": "DC AI: Mở Cài đặt",
   "dc-ai-copilot.command.showLogs": "DC AI: Hiển thị Nhật ký (Logs)",
   "dc-ai-copilot.command.openRequestDumpsFolder": "DC AI: Mở Thư mục Request Dumps",
+  "dc-ai-copilot.command.checkForUpdates": "DC AI: Kiểm tra Cập nhật",
   "dc-ai-copilot.walkthrough.title": "DC AI cho Copilot Chat",
   "dc-ai-copilot.walkthrough.description": "Cấu hình các mô hình DC AI trong Copilot Chat.",
   "dc-ai-copilot.walkthrough.setApiKey.title": "Nhập API Key DC AI của bạn",

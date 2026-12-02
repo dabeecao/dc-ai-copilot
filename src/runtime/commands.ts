@@ -4,7 +4,10 @@ import { t } from '../i18n';
 import { logger } from '../logger';
 import { ensureRequestDumpRoot } from '../provider/debug';
 
-export function registerCommands(context: vscode.ExtensionContext): void {
+export function registerCommands(
+	context: vscode.ExtensionContext,
+	onCheckUpdates?: () => Promise<void>,
+): void {
 	context.subscriptions.push(
 		vscode.commands.registerCommand('dc-ai-copilot.focusSettingsView', () =>
 			vscode.commands.executeCommand('dc-ai-copilot.settingsView.focus'),
@@ -15,6 +18,9 @@ export function registerCommands(context: vscode.ExtensionContext): void {
 		),
 		vscode.commands.registerCommand('dc-ai-copilot.getApiKey', () =>
 			vscode.env.openExternal(vscode.Uri.parse(EXTERNAL_URLS.dcAi.apiKeys)),
+		),
+		vscode.commands.registerCommand('dc-ai-copilot.checkForUpdates', () =>
+			onCheckUpdates ? onCheckUpdates() : Promise.resolve(),
 		),
 	);
 }
