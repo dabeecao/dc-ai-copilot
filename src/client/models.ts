@@ -1,4 +1,4 @@
-import { getAllowPrivateBaseUrl, getUseModelsDev } from '../config';
+import { getAllowPrivateBaseUrl } from '../config';
 import { validateBaseUrl } from '../endpoint';
 import { logger } from '../logger';
 import {
@@ -25,7 +25,11 @@ import type {
 	ThinkingCapability,
 } from '../types';
 import { fetchWithRetry } from './core';
-import { fetchModelsDevCatalog, lookupModelsDevSpec, type ModelsDevSpec } from './modelsDev';
+
+export interface OpenAIModelModalities {
+	input?: string[];
+	output?: string[];
+}
 
 export interface OpenAIModelItem {
 	id: string;
@@ -36,6 +40,11 @@ export interface OpenAIModelItem {
 	description?: string;
 	context_length?: number;
 	max_tokens?: number;
+	max_output_tokens?: number;
+	supports_thinking?: boolean;
+	supports_tools?: boolean;
+	modalities?: OpenAIModelModalities;
+	supported_endpoints?: string[];
 	[key: string]: unknown;
 }
 
@@ -59,7 +68,6 @@ export async function fetchEndpointModels(
 	const url = validatedBaseUrl.endsWith('/models')
 		? validatedBaseUrl
 		: `${validatedBaseUrl}/models`;
-	const useModelsDev = getUseModelsDev();
 
 	const headers: Record<string, string> = {
 		Accept: 'application/json',
@@ -69,30 +77,16 @@ export async function fetchEndpointModels(
 		headers['Authorization'] = `Bearer ${apiKey.trim()}`;
 	}
 
-	// Fetch or ensure models.dev catalog is ready (instant if cached)
-	const catalogPromise = useModelsDev
-		? Promise.race([
-				fetchModelsDevCatalog(),
-				new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 3500)),
-			]).catch((err) => {
-				logger.warn('Failed to load models.dev catalog:', err);
-				return undefined;
-			})
-		: Promise.resolve(undefined);
-
 	logger.info(`Fetching model list from endpoint: ${url}`);
 	const controller = new AbortController();
 	const timeoutId = setTimeout(() => controller.abort(), 15000);
 
 	try {
-		const [response] = await Promise.all([
-			fetchWithRetry(url, {
-				method: 'GET',
-				headers,
-				signal: controller.signal,
-			}),
-			catalogPromise,
-		]);
+		const response = await fetchWithRetry(url, {
+			method: 'GET',
+			headers,
+			signal: controller.signal,
+		});
 
 		if (!response.ok) {
 			throw new Error(`Failed to fetch models from ${url} (HTTP ${response.status})`);
@@ -106,16 +100,14 @@ export async function fetchEndpointModels(
 			return [];
 		}
 
-		const chatModels = items.filter((item) =>
-			isChatModel(item, useModelsDev ? lookupModelsDevSpec(item.id) : undefined),
-		);
-		return chatModels.map((item) => mapOpenAIItemToModelDefinition(item, useModelsDev));
+		const chatModels = items.filter((item) => isChatModel(item));
+		return chatModels.map((item) => mapOpenAIItemToModelDefinition(item));
 	} finally {
 		clearTimeout(timeoutId);
 	}
 }
 
-export function isChatModel(item: OpenAIModelItem, devSpec?: ModelsDevSpec): boolean {
+export function isChatModel(item: OpenAIModelItem): boolean {
 	if (!item || typeof item !== 'object' || !item.id || typeof item.id !== 'string') {
 		return false;
 	}
@@ -123,7 +115,9 @@ export function isChatModel(item: OpenAIModelItem, devSpec?: ModelsDevSpec): boo
 		const servesChat = item.supported_endpoints.some(
 			(ep) =>
 				typeof ep === 'string' &&
-				(ep.includes('chat/completions') || ep.replace(/\/+$/u, '').endsWith('/responses')),
+				(ep.includes('chat/completions') ||
+					ep.replace(/\/+$/u, '').endsWith('/responses') ||
+					ep.replace(/\/+$/u, '').endsWith('/messages')),
 		);
 		if (!servesChat) {
 			return false;
@@ -172,7 +166,7 @@ export function isChatModel(item: OpenAIModelItem, devSpec?: ModelsDevSpec): boo
 	if (excludedKeywords.some((keyword) => target.includes(keyword))) {
 		return false;
 	}
-	const outputModalities = devSpec?.modalities?.output;
+	const outputModalities = item.modalities?.output;
 	if (
 		Array.isArray(outputModalities) &&
 		outputModalities.length > 0 &&
@@ -185,7 +179,7 @@ export function isChatModel(item: OpenAIModelItem, devSpec?: ModelsDevSpec): boo
 
 const TEXT_ONLY_DESCRIPTION = /\btext[- ]only\b|\btext input\b/iu;
 
-export function isVisionModel(item: OpenAIModelItem, useModelsDev = true): boolean {
+export function isVisionModel(item: OpenAIModelItem): boolean {
 	if (!item || typeof item !== 'object') {
 		return true;
 	}
@@ -218,26 +212,16 @@ export function isVisionModel(item: OpenAIModelItem, useModelsDev = true): boole
 		}
 	}
 
-	// 2b. Gateway text-only description beats inherited models.dev base model entries
+	// 2b. Gateway text-only description beats declared modalities on text-only finetunes
 	if (typeof item.description === 'string' && TEXT_ONLY_DESCRIPTION.test(item.description)) {
 		return false;
 	}
 
-	// 3. Check modalities structure (models.dev / OpenRouter schema on endpoint item)
+	// 3. Check modalities structure from gateway item
 	if (typeof item.modalities === 'object' && item.modalities !== null) {
 		const modalities = item.modalities as { input?: unknown };
-		if (Array.isArray(modalities.input)) {
+		if (Array.isArray(modalities.input) && modalities.input.length > 0) {
 			return modalities.input.includes('image') || modalities.input.includes('vision');
-		}
-	}
-
-	// 4. Look up in models.dev catalog
-	if (useModelsDev && item.id) {
-		const devSpec = lookupModelsDevSpec(item.id);
-		if (devSpec?.modalities?.input && Array.isArray(devSpec.modalities.input)) {
-			return (
-				devSpec.modalities.input.includes('image') || devSpec.modalities.input.includes('vision')
-			);
 		}
 	}
 
@@ -277,7 +261,7 @@ export function isVisionModel(item: OpenAIModelItem, useModelsDev = true): boole
 	return true;
 }
 
-export function isThinkingModel(item: OpenAIModelItem, useModelsDev = true): boolean {
+export function isThinkingModel(item: OpenAIModelItem): boolean {
 	if (!item || typeof item !== 'object') {
 		return false;
 	}
@@ -327,15 +311,7 @@ export function isThinkingModel(item: OpenAIModelItem, useModelsDev = true): boo
 		return false;
 	}
 
-	// 3. Look up in models.dev catalog.
-	if (useModelsDev && item.id) {
-		const devSpec = lookupModelsDevSpec(item.id);
-		if (devSpec?.reasoning !== undefined) {
-			return devSpec.reasoning;
-		}
-	}
-
-	// 4. Built-in reasoning families (Claude adaptive/manual, Mistral reasoning).
+	// 3. Built-in reasoning families (Claude adaptive/manual, Mistral reasoning).
 	if (item.id) {
 		const normalized = normalizeModelId(item.id);
 		if (
@@ -384,27 +360,22 @@ export function isThinkingModel(item: OpenAIModelItem, useModelsDev = true): boo
 	return reasoningKeywords.some((keyword) => target.includes(keyword));
 }
 
-function mapOpenAIItemToModelDefinition(
-	item: OpenAIModelItem,
-	useModelsDev = true,
-): ModelDefinition {
+function mapOpenAIItemToModelDefinition(item: OpenAIModelItem): ModelDefinition {
 	const id = item.id;
-	const devSpec = useModelsDev ? lookupModelsDevSpec(id) : undefined;
 
-	const isReasoning = isThinkingModel(item, useModelsDev);
-	const hasVision = isVisionModel(item, useModelsDev);
+	const isReasoning = isThinkingModel(item);
+	const hasVision = isVisionModel(item);
 
-	const pricing = extractPricing(item, devSpec);
+	const pricing = extractPricing(item);
 	const priceCategory = computePriceCategory(pricing);
-	const formattedName = formatModelDisplayName(item.name || devSpec?.name, id);
+	const formattedName = formatModelDisplayName(item.name, id);
 
-	// `context_length` (and models.dev's `limit.context`) is the TOTAL window, not
-	// a prompt budget. VS Code renders the context size as maxInputTokens +
-	// maxOutputTokens, so the pair has to add back up to that window.
+	// `context_length` is the TOTAL window, not a prompt budget. VS Code renders
+	// the context size as maxInputTokens + maxOutputTokens, so the pair has to
+	// add back up to that window.
 	const { maxInputTokens, maxOutputTokens } = splitContextWindow({
-		contextWindow: item.context_length ?? devSpec?.limit?.context,
-		inputTokens: devSpec?.limit?.input,
-		outputTokens: item.max_tokens ?? devSpec?.limit?.output,
+		contextWindow: item.context_length,
+		outputTokens: item.max_output_tokens ?? item.max_tokens,
 	});
 
 	return {
@@ -412,29 +383,29 @@ function mapOpenAIItemToModelDefinition(
 		name: formattedName,
 		family: 'dc-ai',
 		version: 'v1',
-		detail: item.description || devSpec?.name || `DC AI model (${formattedName})`,
+		detail: item.description || `DC AI model (${formattedName})`,
 		maxInputTokens,
 		maxOutputTokens,
 		pricing,
 		priceCategory,
 		capabilities: {
-			toolCalling: DC_AI_TOOLS_LIMIT,
+			toolCalling: item.supports_tools === false ? false : DC_AI_TOOLS_LIMIT,
 			imageInput: hasVision,
-			thinking: isReasoning ? getThinkingCapability(item, devSpec?.provider) : false,
+			thinking: isReasoning ? getThinkingCapability(item) : false,
 		},
 		requiresThinkingParam: isReasoning,
 	};
 }
 
-function getThinkingCapability(item: OpenAIModelItem, provider?: string): ThinkingCapability {
-	const explicit = getExplicitThinkingCapability(item, provider);
+function getThinkingCapability(item: OpenAIModelItem): ThinkingCapability {
+	const explicit = getExplicitThinkingCapability(item);
 	if (explicit) {
 		return explicit;
 	}
 
-	const vendorEfforts = getVendorReasoningEfforts(item.id, provider);
-	const canDisable = vendorCanDisableThinking(item.id, provider);
-	const defaultEffort = getDefaultReasoningEffort(item.id, vendorEfforts, provider);
+	const vendorEfforts = getVendorReasoningEfforts(item.id);
+	const canDisable = vendorCanDisableThinking(item.id);
+	const defaultEffort = getDefaultReasoningEffort(item.id, vendorEfforts);
 	const reasoningRequestFormat = getReasoningRequestFormat(item.id);
 
 	return {
@@ -459,10 +430,7 @@ function getKnownVisionCapability(modelIdInput: string): boolean | undefined {
 	return undefined;
 }
 
-function getExplicitThinkingCapability(
-	item: OpenAIModelItem,
-	provider?: string,
-): ThinkingCapability | undefined {
+function getExplicitThinkingCapability(item: OpenAIModelItem): ThinkingCapability | undefined {
 	const rawOptions = [item.reasoning_options, item.reasoning_efforts, item.effort].find(
 		Array.isArray,
 	);
@@ -483,10 +451,9 @@ function getExplicitThinkingCapability(
 	}
 
 	const canDisable =
-		values.includes('none') ||
-		(!Array.isArray(rawOptions) && vendorCanDisableThinking(item.id, provider));
+		values.includes('none') || (!Array.isArray(rawOptions) && vendorCanDisableThinking(item.id));
 	const configuredDefault = item.default_reasoning_effort;
-	const vendorDefault = getDefaultReasoningEffort(item.id, supportedEfforts, provider);
+	const vendorDefault = getDefaultReasoningEffort(item.id, supportedEfforts);
 	const defaultEffort =
 		configuredDefault === 'none' && canDisable
 			? 'none'
@@ -645,7 +612,6 @@ export function formatModelDisplayName(rawName: string | undefined, id: string):
 
 function extractPricing(
 	item: OpenAIModelItem,
-	devSpec?: ModelsDevSpec,
 ): Readonly<Record<PricingCurrency, ModelPricing>> | undefined {
 	const rawPricing = item.pricing as Record<string, unknown> | undefined;
 	const rawPrice = item.price as Record<string, unknown> | undefined;
@@ -702,7 +668,13 @@ function extractPricing(
 	);
 
 	const cacheHitVal = normalizePricePer1M(
-		toNum(rawPricing?.cached_input ?? rawPricing?.cache_hit ?? rawPrice?.cache_hit ?? inputVal),
+		toNum(
+			rawPricing?.cache_read ??
+				rawPricing?.cached_input ??
+				rawPricing?.cache_hit ??
+				rawPrice?.cache_hit ??
+				inputVal,
+		),
 	);
 
 	if (inputVal > 0 || outputVal > 0) {
@@ -719,27 +691,6 @@ function extractPricing(
 				output: outputVal * 7,
 			},
 		};
-	}
-
-	// Fallback to models.dev pricing if endpoint didn't provide pricing
-	if (devSpec?.cost && (devSpec.cost.input !== undefined || devSpec.cost.output !== undefined)) {
-		const input = devSpec.cost.input ?? 0;
-		const output = devSpec.cost.output ?? 0;
-		const cacheHit = devSpec.cost.cache_read ?? input;
-		if (input > 0 || output > 0) {
-			return {
-				USD: {
-					cacheHitInput: cacheHit,
-					cacheMissInput: input,
-					output,
-				},
-				CNY: {
-					cacheHitInput: cacheHit * 7,
-					cacheMissInput: input * 7,
-					output: output * 7,
-				},
-			};
-		}
 	}
 
 	return undefined;

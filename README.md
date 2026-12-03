@@ -7,7 +7,7 @@
   <!-- marketplace-readme:remove-end -->
 </p>
 
-Integrates the **[DC AI Gateway](https://dc-ai.dabeecao.org)** (`https://dc-ai.dabeecao.org/v1`) directly into **VS Code GitHub Copilot Chat** as a native `LanguageModelChatProvider`. Fetches available models dynamically, derives per-family reasoning ladders and vision capabilities (enriched from `models.dev`), routes images through a per-model Vision Proxy when needed, and provides a Quota & Billing sidebar Control Panel.
+Integrates the **[DC AI Gateway](https://dc-ai.dabeecao.org)** (`https://dc-ai.dabeecao.org/v1`) directly into **VS Code GitHub Copilot Chat** as a native `LanguageModelChatProvider`. Fetches available models dynamically with gateway-supplied capabilities, modalities, pricing, and limits, derives per-family reasoning ladders, routes images through a per-model Vision Proxy when needed, and provides a Quota & Billing sidebar Control Panel.
 
 ---
 
@@ -15,7 +15,7 @@ Integrates the **[DC AI Gateway](https://dc-ai.dabeecao.org)** (`https://dc-ai.d
 
 - **Don't replace Copilot — power it up.** Plugs directly into VS Code Copilot Chat's native model selector.
 - **Default Gateway**: Pre-configured to `https://dc-ai.dabeecao.org/v1` with URL & SSRF validation.
-- **Dynamic Model Fetching & `models.dev` Enrichment**: Fetches `/v1/models` with your API key and enriches context limits, vision support, and reasoning support from `models.dev`.
+- **Dynamic Model Fetching**: Fetches `/v1/models` with your API key and reads context/output limits, modalities, tool support, pricing, and thinking flags directly from DC AI Gateway.
 - **Per-Model Vision Proxy**: Assign Vision Proxy to specific user-selected models so image attachments are transparently described and forwarded.
 - **Agent mode, tool calling, instructions, MCP, skills — all inherited.** Use Copilot's full agent stack on top of DC AI models.
 - **BYOK (Bring Your Own Key)**: Stored in VS Code `SecretStorage` (OS keychain).
@@ -24,8 +24,8 @@ Integrates the **[DC AI Gateway](https://dc-ai.dabeecao.org)** (`https://dc-ai.d
 
 ## Features
 
-### Dynamic Model Fetching & `models.dev` Enrichment
-Automatically queries `/v1/models` on the DC AI Gateway to register chat models (filtering out embedding, TTS, and standalone image models) and enriches capabilities from [`models.dev`](https://models.dev) (cached for 6 hours with ETag; toggleable via `dc-ai-copilot.useModelsDev`). Use **DC AI: Fetch / Refresh Models** or the **DC AI Control Panel** to refresh at any time.
+### Dynamic Model Fetching
+Automatically queries `/v1/models` on the DC AI Gateway to register chat models (filtering out embedding, TTS, and standalone image models via IDs, `supported_endpoints`, and `modalities.output`) and maps token limits, vision support, tool calling, pricing, and reasoning support directly from the gateway response. Use **DC AI: Fetch / Refresh Models** or the **DC AI Control Panel** to refresh at any time.
 
 ### Wire Protocol (`openai-completions`)
 `dc-ai-copilot` uses OpenAI Chat Completions (`/v1/chat/completions`) because GitHub Copilot Chat's `LanguageModelChatProvider` integrates natively with that wire format (including `tool_calls`, streaming thoughts/reasoning, and token usage telemetry).
@@ -54,7 +54,7 @@ Assign Vision Proxy to specific models (`dc-ai-copilot.visionProxy.enabledModels
 Open **DC AI Settings** in the VS Code Activity Bar to view the **DC AI Control Panel** (bilingual EN/VI):
 - Current window quota with live reset countdown, daily quota & usage rate, spendable balance, and recent window cost history (`/v1/dashboard/billing/subscription`, `/v1/usage`).
 - Missing values render as `—` rather than fabricated zeros.
-- Inline toggles for API key status, base URL, private URL opt-in, `models.dev` enrichment, Vision Proxy, language, and GitHub Releases update checks.
+- Inline toggles for API key status, base URL, private URL opt-in, Vision Proxy, language, and GitHub Releases update checks.
 
 ### Security & URL Validation
 - **Keychain storage:** API keys are saved in VS Code `SecretStorage`, never in workspace settings files, and masked in logs.
@@ -82,7 +82,6 @@ Open **DC AI Settings** in the VS Code Activity Bar to view the **DC AI Control 
 | --- | --- | --- |
 | `dc-ai-copilot.baseUrl` | `https://dc-ai.dabeecao.org/v1` | DC AI Gateway base URL. Must use `https` for public hosts. |
 | `dc-ai-copilot.allowPrivateBaseUrl` | `false` | Allow loopback or private network gateway addresses (only enable if self-hosting). |
-| `dc-ai-copilot.useModelsDev` | `true` | Enrich model reasoning and vision capabilities from `models.dev`. |
 | `dc-ai-copilot.visionProxy.enabledModels` | `[]` *(none)* | Model IDs that route image attachments through Vision Proxy; unlisted models use native image input. Use `*` for all models. |
 | `dc-ai-copilot.visionModel` | *(auto)* | Vision model used by the Vision Proxy when auto-detection is unavailable. |
 | `dc-ai-copilot.maxTokens` | `0` | Max output tokens per request (`0` = provider default). |
@@ -123,7 +122,7 @@ npm run package   # build marketplace README & VSIX package
 
 ## DC AI Plugins
 
-All official plugins for the **[DC AI Gateway](https://dc-ai.dabeecao.org)** share the same per-family reasoning ladders, [`models.dev`](https://models.dev) capability enrichment, quota & billing dashboard, and URL/SSRF validation defaults:
+All official plugins for the **[DC AI Gateway](https://dc-ai.dabeecao.org)** read model capabilities directly from the gateway's `/v1/models` catalog and share the same per-family reasoning ladders, quota & billing dashboard, and URL/SSRF validation defaults:
 
 | Plugin | Client | Wire protocols | Highlights |
 | --- | --- | --- | --- |

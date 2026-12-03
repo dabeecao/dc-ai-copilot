@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.4
+
+### Improvements
+
+- **Direct DC AI Gateway model metadata** — reads `supports_thinking`, `supports_tools`, `max_output_tokens`, `modalities`, `supported_endpoints`, and `pricing.cache_read` straight from DC AI Gateway's `/v1/models` response.
+- **Removed `models.dev` dependency** — dropped external `https://models.dev/api.json` fetching/caching, the `dc-ai-copilot.useModelsDev` setting, and the corresponding sidebar toggle.
+
 ## 0.1.3
 
 ### Improvements

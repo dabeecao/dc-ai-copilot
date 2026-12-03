@@ -3,7 +3,7 @@
   "displayName": "DC AI for VS Code Copilot Chat",
   "description": "Pick DC AI models from the Copilot Chat model picker. Dynamic model fetching, vision proxy, thinking mode, agent tools — zero config, BYOK.",
   "icon": "resources/icon.png",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "publisher": "dabeecao",
   "license": "MIT",
   "engines": {
@@ -158,11 +158,6 @@
           "type": "boolean",
           "default": false,
           "markdownDescription": "%dc-ai-copilot.config.allowPrivateBaseUrl.description%"
-        },
-        "dc-ai-copilot.useModelsDev": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "%dc-ai-copilot.config.useModelsDev.description%"
         },
         "dc-ai-copilot.maxTokens": {
           "type": "number",

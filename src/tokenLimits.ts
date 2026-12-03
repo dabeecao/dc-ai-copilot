@@ -5,15 +5,14 @@
  * VS Code renders a model's context size as `maxInputTokens + maxOutputTokens`,
  * and GitHub Copilot derives its real prompt budget from that same sum. The two
  * numbers therefore have to add up to the model's actual window: copying a
- * gateway's total `context_length` (or models.dev's `limit.context`) straight
- * into `maxInputTokens` inflates the reported context size and lets Copilot
- * assemble prompts that overflow the real limit.
+ * gateway's total `context_length` straight into `maxInputTokens` inflates the
+ * reported context size and lets Copilot assemble prompts that overflow the real limit.
  */
 
 /**
- * Total context window assumed when neither the endpoint nor models.dev reports
- * one. Matches `DEFAULT_CONTEXT_WINDOW` in the `dsh-dc-ai-api` gateway plugin so
- * both clients describe the same fallback model identically.
+ * Total context window assumed when the endpoint omits one. Matches
+ * `DEFAULT_CONTEXT_WINDOW` in `dsh-dc-ai-api` so both clients describe the same
+ * fallback model identically.
  */
 export const DEFAULT_CONTEXT_WINDOW = 262144;
 
@@ -26,11 +25,11 @@ export interface TokenLimits {
 }
 
 export interface ContextWindowInput {
-	/** Total window: `context_length` or models.dev `limit.context`. */
+	/** Total window: `context_length`. */
 	contextWindow?: number;
-	/** Declared prompt budget: models.dev `limit.input`. */
+	/** Declared prompt budget if reported separately. */
 	inputTokens?: number;
-	/** Declared output cap: `max_tokens` or models.dev `limit.output`. */
+	/** Declared output cap: `max_output_tokens` or `max_tokens`. */
 	outputTokens?: number;
 }
 
@@ -44,11 +43,9 @@ function positive(value: number | undefined): number | undefined {
  * Split a total context window into the `maxInputTokens` / `maxOutputTokens`
  * pair VS Code expects, keeping `maxInputTokens + maxOutputTokens === window`.
  *
- * When the catalog declares an explicit prompt budget that leaves room for
- * output, it wins: models.dev already publishes the authoritative split (for
- * example `gpt-5.6-sol` is `922000 + 128000 = 1050000`). Otherwise the window is
- * divided by reserving the declared output cap, which is capped at half the
- * window so a conversation always keeps a usable prompt budget.
+ * When an explicit prompt budget that leaves room for output is provided, it
+ * wins. Otherwise the window is divided by reserving the declared output cap,
+ * clamped at half the window so a conversation always keeps a usable prompt budget.
  */
 export function splitContextWindow({
 	contextWindow,

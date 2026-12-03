@@ -6,8 +6,6 @@ export {
 	isVisionModel,
 	formatModelDisplayName,
 } from './models';
-export { initModelsDevStorage, fetchModelsDevCatalog, lookupModelsDevSpec } from './modelsDev';
-export type { ModelsDevSpec, ModelsDevStorage } from './modelsDev';
 export {
 	checkForUpdate,
 	compareVersions,

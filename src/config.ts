@@ -34,14 +34,6 @@ export function getAllowPrivateBaseUrl(): boolean {
 }
 
 /**
- * Whether to enrich model capabilities from the public models.dev catalog.
- */
-export function getUseModelsDev(): boolean {
-	const config = vscode.workspace?.getConfiguration?.(CONFIG_SECTION);
-	return config?.get<boolean>('useModelsDev', true) ?? true;
-}
-
-/**
  * Get the list of model IDs for which Vision Proxy is enabled.
  * If '*' is present, vision proxy applies to all vision requests.
  * If specific model IDs are listed, vision proxy is only active for those models.

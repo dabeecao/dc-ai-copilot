@@ -20,7 +20,6 @@
   "dc-ai-copilot.config.title": "DC AI Copilot",
   "dc-ai-copilot.config.baseUrl.markdownDescription": "Địa chỉ URL gốc cho DC AI API. Mặc định là `https://dc-ai.dabeecao.org/v1`.\n\n[Tải / Cập nhật Models](command:dc-ai-copilot.fetchModels) | [Thiết lập API Key](command:dc-ai-copilot.setApiKey)",
   "dc-ai-copilot.config.allowPrivateBaseUrl.description": "Cho phép địa chỉ gateway loopback hoặc mạng nội bộ (chỉ bật khi tự host).",
-  "dc-ai-copilot.config.useModelsDev.description": "Bổ sung thông tin năng lực reasoning và vision từ danh mục công khai models.dev.",
   "dc-ai-copilot.config.maxTokens.description": "Số lượng token đầu ra tối đa cho mỗi yêu cầu. Đặt 0 để dùng mặc định.",
   "dc-ai-copilot.config.visionProxy.enabledModels.markdownDescription": "Danh sách ID mô hình sử dụng Vision Proxy cho tệp đính kèm hình ảnh. Để trống để tắt cho tất cả mô hình, hoặc thêm `'*'` để áp dụng cho tất cả mô hình.\n\n[Gán Vision Proxy cho Models](command:dc-ai-copilot.setVisionProxyForModels) | [Cấu hình Vision Proxy](command:dc-ai-copilot.setVisionModel)",
 

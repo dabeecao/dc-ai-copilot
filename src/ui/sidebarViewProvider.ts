@@ -5,7 +5,6 @@ import {
 	getBaseUrl,
 	getDebugMode,
 	getLanguage,
-	getUseModelsDev,
 	getVisionProxyEnabledModels,
 	type DebugMode,
 	type ExtensionLanguage,
@@ -126,16 +125,6 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 					const allow = Boolean(data.value);
 					const config = vscode.workspace.getConfiguration('dc-ai-copilot');
 					await config.update('allowPrivateBaseUrl', allow, vscode.ConfigurationTarget.Global);
-					await this.refreshWebviewState();
-					break;
-				}
-				case 'setUseModelsDev': {
-					const useModelsDev = Boolean(data.value);
-					const config = vscode.workspace.getConfiguration('dc-ai-copilot');
-					await config.update('useModelsDev', useModelsDev, vscode.ConfigurationTarget.Global);
-					if (provider) {
-						await provider.fetchModels(false);
-					}
 					await this.refreshWebviewState();
 					break;
 				}
@@ -372,7 +361,6 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 			const maskedKey = apiKey ? `${apiKey.slice(0, 4)}...${apiKey.slice(-4)}` : '';
 			const baseUrl = getBaseUrl();
 			const allowPrivateBaseUrl = getAllowPrivateBaseUrl();
-			const useModelsDev = getUseModelsDev();
 			const debugMode = getDebugMode();
 			const language = getLanguage();
 			const visionProxyModels = getVisionProxyEnabledModels();
@@ -387,7 +375,6 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 					maskedKey,
 					baseUrl,
 					allowPrivateBaseUrl,
-					useModelsDev,
 					isDefaultBaseUrl: baseUrl === DEFAULT_BASE_URL,
 					debugMode,
 					language,
@@ -451,7 +438,6 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 						langEn: t('sidebar.langEn'),
 						debugMode: t('sidebar.debugMode'),
 						allowPrivateUrl: t('sidebar.allowPrivateUrl'),
-						useModelsDev: t('sidebar.useModelsDev'),
 						priceTag: t('sidebar.priceTag'),
 						debugMinimal: t('sidebar.debugMinimal'),
 						debugMetadata: t('sidebar.debugMetadata'),
@@ -841,14 +827,10 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 
 	<h3 id="hdrModelsAndSync">Models & Sync</h3>
 	<div class="section-card">
-		<div class="row-flex">
+		<div class="row-flex" style="margin-bottom: 8px;">
 			<span id="lblCachedModels" class="text-muted">Cached Models</span>
 			<span id="modelsCount" style="font-weight: 600; font-size: 12px;">0</span>
 		</div>
-		<label style="display:flex;align-items:center;gap:6px;margin:4px 0 8px 0;cursor:pointer;font-size:11px;">
-			<input type="checkbox" id="chkUseModelsDev" style="width:auto;margin:0;" />
-			<span id="lblUseModelsDev" class="text-muted">Enrich capabilities from models.dev</span>
-		</label>
 		<button id="btnFetchModels" class="btn">
 			<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M4.681 3H2V2h3.5l.5.5V6H5V3.58a6 6 0 1 0 5.867-1.554l.329-.945A7 7 0 1 1 4.681 3z"/></svg>
 			<span id="lblFetchModels">Fetch / Refresh Models</span>
@@ -992,7 +974,6 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 				document.getElementById('lblSaveUrl').textContent = tr.saveUrl;
 				document.getElementById('lblResetUrl').textContent = tr.resetUrl;
 				document.getElementById('lblAllowPrivateUrl').textContent = tr.allowPrivateUrl;
-				document.getElementById('lblUseModelsDev').textContent = tr.useModelsDev;
 				document.getElementById('lblShowLogs').textContent = tr.showLogs;
 				document.getElementById('lblOpenDumps').textContent = tr.openDumps;
 				document.getElementById('lblVisionConfig').textContent = tr.configureVision;
@@ -1022,7 +1003,6 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 			}
 
 			document.getElementById('chkAllowPrivateUrl').checked = Boolean(state.allowPrivateBaseUrl);
-			document.getElementById('chkUseModelsDev').checked = state.useModelsDev !== false;
 			document.getElementById('modelsCount').textContent = state.modelsCount;
 			document.getElementById('debugModeSelect').value = state.debugMode;
 			document.getElementById('languageSelect').value = state.language || 'auto';
@@ -1213,9 +1193,6 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 		});
 		document.getElementById('chkAllowPrivateUrl').addEventListener('change', (e) => {
 			vscode.postMessage({ type: 'setAllowPrivateBaseUrl', value: e.target.checked });
-		});
-		document.getElementById('chkUseModelsDev').addEventListener('change', (e) => {
-			vscode.postMessage({ type: 'setUseModelsDev', value: e.target.checked });
 		});
 		document.getElementById('btnFetchModels').addEventListener('click', () => {
 			const lbl = document.getElementById('lblFetchModels');

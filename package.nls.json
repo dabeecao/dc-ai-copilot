@@ -20,7 +20,6 @@
   "dc-ai-copilot.config.title": "DC AI Copilot",
   "dc-ai-copilot.config.baseUrl.markdownDescription": "DC AI API base URL. Defaults to `https://dc-ai.dabeecao.org/v1`.\n\n[Fetch / Refresh Models](command:dc-ai-copilot.fetchModels) | [Set API Key](command:dc-ai-copilot.setApiKey)",
   "dc-ai-copilot.config.allowPrivateBaseUrl.description": "Allow a loopback or private network gateway address (only enable if self-hosting).",
-  "dc-ai-copilot.config.useModelsDev.description": "Enrich model reasoning and vision capabilities from the public models.dev catalog.",
   "dc-ai-copilot.config.maxTokens.description": "Maximum number of output tokens per request. Set to 0 for default.",
   "dc-ai-copilot.config.visionProxy.enabledModels.markdownDescription": "List of model IDs that use Vision Proxy for image attachments. Leave empty to disable it for all models, or add `'*'` to apply it to all models.\n\n[Assign Vision Proxy to Models](command:dc-ai-copilot.setVisionProxyForModels) | [Configure Vision Proxy](command:dc-ai-copilot.setVisionModel)",
 

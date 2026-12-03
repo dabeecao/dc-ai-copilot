@@ -1,6 +1,6 @@
 import vscode from 'vscode';
 import { AuthManager } from '../auth';
-import { fetchEndpointModels, initModelsDevStorage } from '../client';
+import { fetchEndpointModels } from '../client';
 import { getBaseUrl } from '../config';
 import { MODELS } from '../consts';
 import { t } from '../i18n';
@@ -51,8 +51,6 @@ export class DcAiChatProvider implements vscode.LanguageModelChatProvider {
 		this.balanceCurrencyResolver = new BalanceCurrencyResolver(context, this.authManager, () =>
 			this.onDidChangeLanguageModelChatInformationEmitter.fire(),
 		);
-
-		initModelsDevStorage(context.globalState);
 
 		const cached = context.globalState.get<ModelDefinition[]>('dc-ai-copilot.cachedModels');
 		if (Array.isArray(cached) && cached.length > 0) {

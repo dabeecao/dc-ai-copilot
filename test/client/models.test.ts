@@ -482,5 +482,37 @@ describe('models module', () => {
 
 			expect(model.maxInputTokens + model.maxOutputTokens).toBe(DEFAULT_CONTEXT_WINDOW);
 		});
+
+		it('reads DC AI gateway enriched metadata fields directly', async () => {
+			const models = await mapModels([
+				{
+					id: 'custom-reasoner',
+					context_length: 200000,
+					max_output_tokens: 32000,
+					supports_thinking: true,
+					supports_tools: false,
+					modalities: { input: ['text', 'image'], output: ['text'] },
+					pricing: { prompt: '0.000002', completion: '0.000010', cache_read: '0.0000005' },
+					supported_endpoints: ['/v1/chat/completions', '/v1/responses'],
+				},
+				{
+					id: 'custom-render',
+					modalities: { input: ['text'], output: ['image'] },
+				},
+			]);
+
+			expect(models).toHaveLength(1);
+			const [model] = models;
+			expect(model.maxInputTokens).toBe(168000);
+			expect(model.maxOutputTokens).toBe(32000);
+			expect(model.capabilities.imageInput).toBe(true);
+			expect(model.capabilities.toolCalling).toBe(false);
+			expect(model.capabilities.thinking).not.toBe(false);
+			expect(model.pricing?.USD).toEqual({
+				cacheHitInput: 0.5,
+				cacheMissInput: 2,
+				output: 10,
+			});
+		});
 	});
 });
