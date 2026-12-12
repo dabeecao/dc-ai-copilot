@@ -1,3 +1,4 @@
+import { workaround } from '../runtime/toolSearch';
 import vscode from 'vscode';
 import { AuthManager } from '../auth';
 import {
@@ -16,7 +17,7 @@ import type { BillingInfo } from '../provider/billing';
 import { fetchBillingInfo } from '../provider/billing';
 import { checkForUpdate, normalizeVersion, type UpdateCheckResult } from '../client/updates';
 import type { DcAiChatProvider } from '../provider';
-import type { ModelDefinition } from '../types';
+import { modelScope, readCachedModels } from '../provider/modelCache';
 
 import { t } from '../i18n';
 
@@ -250,6 +251,18 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 					}
 					break;
 				}
+				case 'setToolSearchWorkaround': {
+					if (typeof data.value !== 'boolean') break;
+					try {
+						await vscode.workspace
+							.getConfiguration()
+							.update(workaround, data.value, vscode.ConfigurationTarget.Global);
+					} catch (error) {
+						void vscode.window.showErrorMessage(String(error));
+						await this.refreshWebviewState();
+					}
+					break;
+				}
 				case 'openSettings': {
 					await vscode.commands.executeCommand('dc-ai-copilot.openSettings');
 					break;
@@ -365,8 +378,7 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 			const language = getLanguage();
 			const visionProxyModels = getVisionProxyEnabledModels();
 
-			const rawCached = this.context.globalState.get<unknown>('dc-ai-copilot.cachedModels');
-			const cachedModels = Array.isArray(rawCached) ? (rawCached as ModelDefinition[]) : [];
+			const cachedModels = readCachedModels(this.context.globalState, modelScope(baseUrl, apiKey));
 
 			await this._view.webview.postMessage({
 				type: 'state',
@@ -375,6 +387,7 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 					maskedKey,
 					baseUrl,
 					allowPrivateBaseUrl,
+					workaround: vscode.workspace.getConfiguration().get(workaround, false),
 					isDefaultBaseUrl: baseUrl === DEFAULT_BASE_URL,
 					debugMode,
 					language,
@@ -420,6 +433,9 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 						endpointUrl: t('sidebar.endpointUrl'),
 						modelsAndSync: t('sidebar.modelsAndSync'),
 						displayLanguage: t('sidebar.displayLanguage'),
+						advanced: t('sidebar.advanced'),
+						workaround: t('sidebar.workaround'),
+						workaroundHint: t('sidebar.workaroundHint'),
 						diagnostics: t('sidebar.diagnostics'),
 						quickActions: t('sidebar.quickActions'),
 						setKey: t('sidebar.setKey'),
@@ -860,6 +876,15 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 		</select>
 	</div>
 
+	<h3 id="hdrAdvanced">Advanced</h3>
+	<div class="section-card">
+		<label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+			<input type="checkbox" id="chkWorkaround" style="width:auto;margin:0;" aria-describedby="workaroundHint" />
+			<span id="lblWorkaround">Copilot CLI tool_search workaround</span>
+		</label>
+		<div id="workaroundHint" class="text-muted" style="margin-top:6px;"></div>
+	</div>
+
 	<h3 id="hdrDiagnostics">Diagnostics</h3>
 	<div class="section-card">
 		<label id="lblDebugMode" class="text-muted">Debug Mode</label>
@@ -959,6 +984,9 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 
 				document.getElementById('lblCachedModels').textContent = tr.cachedModels;
 				document.getElementById('lblExtLanguage').textContent = tr.extLanguage;
+				document.getElementById('hdrAdvanced').textContent = tr.advanced;
+				document.getElementById('lblWorkaround').textContent = tr.workaround;
+				document.getElementById('workaroundHint').textContent = tr.workaroundHint;
 				document.getElementById('lblDebugMode').textContent = tr.debugMode;
 
 				document.getElementById('optLangAuto').textContent = tr.langAuto;
@@ -1002,6 +1030,7 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 				baseUrlInput.value = state.baseUrl;
 			}
 
+			document.getElementById('chkWorkaround').checked = Boolean(state.workaround);
 			document.getElementById('chkAllowPrivateUrl').checked = Boolean(state.allowPrivateBaseUrl);
 			document.getElementById('modelsCount').textContent = state.modelsCount;
 			document.getElementById('debugModeSelect').value = state.debugMode;
@@ -1221,6 +1250,9 @@ export class DcAiSidebarViewProvider implements vscode.WebviewViewProvider {
 		});
 		document.getElementById('btnWalkthrough').addEventListener('click', () => {
 			vscode.postMessage({ type: 'openWalkthrough' });
+		});
+		document.getElementById('chkWorkaround').addEventListener('change', (e) => {
+			vscode.postMessage({ type: 'setToolSearchWorkaround', value: e.target.checked });
 		});
 		document.getElementById('btnOpenSettings').addEventListener('click', () => {
 			vscode.postMessage({ type: 'openSettings' });

@@ -59,6 +59,7 @@ export interface DcAiUsage {
 	completion_tokens: number;
 	total_tokens: number;
 	prompt_cache_hit_tokens?: number;
+	prompt_tokens_details?: { cached_tokens?: number };
 	prompt_cache_miss_tokens?: number;
 }
 
@@ -86,11 +87,13 @@ export interface DcAiRequest {
 }
 
 export interface DcAiStreamChunk {
+	error?: { message?: string } | string;
 	id: string;
 	object: string;
 	created: number;
 	model: string;
 	choices: Array<{
+		error?: { message?: string };
 		index: number;
 		delta: {
 			role?: string;
@@ -116,7 +119,7 @@ export interface DcAiStreamChunk {
 export interface StreamCallbacks {
 	onContent: (content: string) => void;
 	onThinking: (text: string) => void;
-	onToolCall: (toolCall: DcAiToolCall) => void;
+	onToolCall: (toolCall: DcAiToolCall, input: object) => void;
 	onError: (error: Error) => void;
 	onDone: () => void;
 	onUsage?: (usage: DcAiUsage) => void;

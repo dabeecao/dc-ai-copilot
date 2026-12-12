@@ -61,6 +61,7 @@ export interface OpenAIModelListResponse {
 export async function fetchEndpointModels(
 	baseUrl: string,
 	apiKey?: string,
+	signal?: AbortSignal,
 ): Promise<ModelDefinition[]> {
 	const validatedBaseUrl = validateBaseUrl(baseUrl, {
 		allowPrivate: getAllowPrivateBaseUrl(),
@@ -85,7 +86,7 @@ export async function fetchEndpointModels(
 		const response = await fetchWithRetry(url, {
 			method: 'GET',
 			headers,
-			signal: controller.signal,
+			signal: signal ? AbortSignal.any([signal, controller.signal]) : controller.signal,
 		});
 
 		if (!response.ok) {

@@ -107,6 +107,7 @@ export function getVisionProxyPanelScript(initialState: string, initialStrings: 
 		function getSelectedEnabledVisionModels() {
 			if (!enabledVisionModelsList) return [];
 			const cbs = Array.from(enabledVisionModelsList.querySelectorAll('input[name="enabledVisionModel"]:checked'));
+			if (currentState.enabledVisionModels?.includes('*') && cbs.length === currentState.activeModels.length) return ['*'];
 			return cbs.map((cb) => cb.value);
 		}
 

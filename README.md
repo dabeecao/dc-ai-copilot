@@ -28,7 +28,7 @@ Integrates the **[DC AI Gateway](https://dc-ai.dabeecao.org)** (`https://dc-ai.d
 Automatically queries `/v1/models` on the DC AI Gateway to register chat models (filtering out embedding, TTS, and standalone image models via IDs, `supported_endpoints`, and `modalities.output`) and maps token limits, vision support, tool calling, pricing, and reasoning support directly from the gateway response. Use **DC AI: Fetch / Refresh Models** or the **DC AI Control Panel** to refresh at any time.
 
 ### Wire Protocol (`openai-completions`)
-`dc-ai-copilot` uses OpenAI Chat Completions (`/v1/chat/completions`) because GitHub Copilot Chat's `LanguageModelChatProvider` integrates natively with that wire format (including `tool_calls`, streaming thoughts/reasoning, and token usage telemetry).
+The extension maps the [VS Code Language Model Chat Provider API](https://code.visualstudio.com/api/extension-guides/ai/language-model-chat-provider) to OpenAI Chat Completions (`/v1/chat/completions`). It forwards Copilot's automatic and required tool modes, validates tool arguments before reporting calls, and streams text and token usage. Thinking blocks are only sent when the host exposes a dedicated thinking part. Hosts without that feature still receive the final answer.
 
 > Need `openai-responses`, `anthropic-messages`, or `google-generative-ai`? See **[dsh-dc-ai-api](https://github.com/dabeecao/dsh-dc-ai-api)** (DeepSeek Harness) or **[agy-dc-ai](https://github.com/dabeecao/agy-dc-ai)** (Google Antigravity).
 
@@ -60,7 +60,9 @@ Open **DC AI Settings** in the VS Code Activity Bar to view the **DC AI Control 
 - **Keychain storage:** API keys are saved in VS Code `SecretStorage`, never in workspace settings files, and masked in logs.
 - **URL & SSRF guard:** `dc-ai-copilot.baseUrl` is validated before requests — `http(s)` only, no embedded credentials, `https` required for public hosts, loopback/private addresses blocked unless `dc-ai-copilot.allowPrivateBaseUrl` is enabled, and redirects revalidated hop by hop.
 
-### Inherits Every Copilot Capability
+### Copilot integration
+
+Available features depend on the VS Code host, Copilot setup and model capabilities.
 - **Agent mode** — multi-step autonomous coding
 - **Tool calling** — workspace edits, terminal execution, search, Git
 - **Instructions & skills** — works seamlessly with `.instructions.md`, `AGENTS.md`, and custom skills
@@ -99,6 +101,7 @@ Open **DC AI Settings** in the VS Code Activity Bar to view the **DC AI Control 
 - `DC AI: Set API Key` (`dc-ai-copilot.setApiKey`)
 - `DC AI: Get API Key` (`dc-ai-copilot.getApiKey`)
 - `DC AI: Clear API Key` (`dc-ai-copilot.clearApiKey`)
+- `DC AI: Fix Copilot CLI tool_search Error` (`dc-ai-copilot.fixToolSearch`)
 - `DC AI: Fetch / Refresh Models` (`dc-ai-copilot.fetchModels`)
 - `DC AI: Configure Vision Proxy` (`dc-ai-copilot.setVisionModel`)
 - `DC AI: Assign Vision Proxy to Models` (`dc-ai-copilot.setVisionProxyForModels`)
@@ -109,14 +112,29 @@ Open **DC AI Settings** in the VS Code Activity Bar to view the **DC AI Control 
 
 ---
 
+## Copilot CLI reports `Unsupported tools[0] type 'tool_search'`
+
+In VS Code 1.150, Copilot CLI can send a native tool search item that the Agent Host BYOK bridge rejects before DC AI receives the request. See [VS Code issue #353331](https://github.com/microsoft/vscode/issues/353331).
+
+Open the DC AI Control Panel and turn on **Advanced → Copilot CLI tool_search workaround**. Start a new Copilot CLI session. The switch is off by default. **Open Extension Settings** opens the VS Code settings for this extension.
+
+- `dc-ai-copilot.advanced.toolSearchWorkaround` temporarily excludes Search Tools in Copilot CLI. Sending other tools up front may use more context and reach tool-count limits.
+- `dc-ai-copilot.advanced.toolSearchModels` selects DC AI model IDs without the vendor prefix. An empty list applies the workaround to all DC AI models. To select models and enable the workaround in one step, run **DC AI: Fix Copilot CLI tool_search Error**.
+- After an upstream fix, turn off the switch and start a new session. Turn it off before uninstalling DC AI as well. The extension removes its own exclusions from `chat.agentHost.copilot.modelCapabilityOverrides` and preserves pre-existing entries. To undo pre-existing exclusions, remove `custom:toolSearch` from the affected model's `excludedTools` manually.
+- If VS Code lacks per-model overrides, uncheck **Search Tools** in **Configure Tools** and start a new session.
+
 ## Development
 
 ```bash
 npm run compile   # clean & build TypeScript
+npm run typecheck # check the extension and tests
 npm test          # run Vitest unit tests
+npm run test:host # run an isolated VS Code Extension Host test
 npm run lint      # run oxlint
 npm run package   # build marketplace README & VSIX package
 ```
+
+The host test uses a temporary profile, a local HTTP server and a fake API key. It checks model discovery, token counting, image input, a tool round trip, usage and two expected failure cases. Set `VSCODE_BIN` to the VS Code executable if needed. Set `VSCODE_COPILOT_PATH` to a local Copilot Chat extension directory to load it alongside DC AI and verify activation. The test uses `vscode.lm` and does not depend on a signed-in chat session.
 
 ---
 

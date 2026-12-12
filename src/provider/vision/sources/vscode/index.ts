@@ -1,4 +1,5 @@
 import vscode from 'vscode';
+import { isVisionProxyEnabledForModel } from '../../../../config';
 import { CONFIG_SECTION } from '../../../../consts';
 import { t } from '../../../../i18n';
 import {
@@ -55,6 +56,7 @@ export function createVSCodeLanguageModelVisionDescriberGetter(): {
 					return undefined;
 				}
 				const model = await pickPreferredVSCodeVisionModel(models, configuredKey);
+				if (requestGeneration !== generation) return undefined;
 				if (model) {
 					logVSCodeVisionModelSelected(model);
 					describer = new VSCodeLanguageModelVisionDescriber(model);
@@ -230,6 +232,8 @@ async function pickPreferredVSCodeVisionModel(
 
 function isVSCodeVisionModel(model: vscode.LanguageModelChat): boolean {
 	return (
+		// A proxy-backed DC AI model would recursively send its images back here.
+		!(model.vendor === 'dc-ai' && isVisionProxyEnabledForModel(model.id)) &&
 		!EXCLUDED_VISION_MODEL_VENDORS.has(model.vendor) &&
 		!EXCLUDED_VISION_MODEL_IDS.has(model.id) &&
 		!EXCLUDED_VISION_TARGET_CHAT_SESSION_TYPES.has(

@@ -1,4 +1,7 @@
 {
+  "dc-ai-copilot.config.workaround": "Tạm tắt Search Tools cho DC AI trong Copilot CLI để tránh lỗi 400 tool_search. Tạo phiên mới sau khi thay đổi.",
+  "dc-ai-copilot.config.workaroundModels": "ID model áp dụng, không gồm tiền tố dc-ai/. Để trống để áp dụng cho tất cả model DC AI.",
+  "dc-ai-copilot.command.fixToolSearch": "DC AI: Khắc phục lỗi tool_search của Copilot CLI",
   "dc-ai-copilot.command.setApiKey": "DC AI: Thiết lập API Key",
   "dc-ai-copilot.command.getApiKey": "DC AI: Lấy API Key",
   "dc-ai-copilot.command.clearApiKey": "DC AI: Xóa API Key",

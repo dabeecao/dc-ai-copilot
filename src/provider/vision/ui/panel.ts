@@ -1,8 +1,9 @@
 import vscode from 'vscode';
-import { getVisionProxyEnabledModels } from '../../../config';
+import { AuthManager } from '../../../auth';
+import { getBaseUrl, getVisionProxyEnabledModels } from '../../../config';
 import { MODELS } from '../../../consts';
 import { t } from '../../../i18n';
-import type { ModelDefinition } from '../../../types';
+import { modelScope, readCachedModels } from '../../modelCache';
 import { AUTO_VISION_MODEL_KEY } from '../consts';
 import { showVisionLogs } from '../log';
 import {
@@ -114,8 +115,9 @@ async function getState(context: vscode.ExtensionContext): Promise<VisionProxyPa
 		? pickPreferredVSCodeVisionModelKey(lmModels, configuredKey)
 		: AUTO_VISION_MODEL_KEY;
 	const enabledVisionModels = getVisionProxyEnabledModels();
-	const cachedModels = context.globalState.get<ModelDefinition[]>('dc-ai-copilot.cachedModels');
-	const modelsList = Array.isArray(cachedModels) && cachedModels.length > 0 ? cachedModels : MODELS;
+	const apiKey = await new AuthManager(context).getApiKey();
+	const cachedModels = readCachedModels(context.globalState, modelScope(getBaseUrl(), apiKey));
+	const modelsList = cachedModels.length > 0 ? cachedModels : MODELS;
 	const activeModels = modelsList.map((m) => ({
 		id: m.id,
 		name: m.name,

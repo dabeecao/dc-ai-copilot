@@ -1,120 +1,14 @@
 import type { CancellationToken } from 'vscode';
 import { getAllowPrivateBaseUrl } from '../config';
 import { safeFetch, validateBaseUrl } from '../endpoint';
+import { t } from '../i18n';
 import { safeStringify } from '../json';
 import { logger } from '../logger';
-import type {
-	DcAiRequest,
-	DcAiStreamChunk,
-	DcAiStreamContentChunk,
-	DcAiToolCall,
-	DcAiUsage,
-	StreamCallbacks,
-} from '../types';
+import type { DcAiRequest, DcAiStreamContentChunk, DcAiUsage, StreamCallbacks } from '../types';
 import { createHttpError, formatRequestError, normalizeRequestError } from './error';
-
-/**
- * State machine that peels `...` / `</think>` (and `...` / `</thinking>`)
- * blocks out of a plain-text `delta.content` stream and routes them to the
- * thinking callback.
- *
- * Reasoning models (e.g. DeepSeek-R1/Qwen and some OpenAI-compatible proxies) stream
- * their chain-of-thought inline inside `delta.content` wrapped in these tags
- * instead of populating `reasoning_content`. Without this, the reasoning
- * monologue renders as plain text — leaking out of the collapsible thinking
- * block in Copilot Chat.
- *
- * The parser is stateful across chunks: a tag may straddle two SSE chunks, so
- * we deliberately hold back any trailing substring that looks like the prefix
- * of an open/close tag and wait for the next chunk.
- */
-const OPEN_THINKING_TAG = /<think>|<thinking>/iu;
-const CLOSE_THINKING_TAG = /<\/think\s*>|<\/thinking\s*>/iu;
-const OPEN_THINKING_TAGS = ['<think>', '<thinking>'];
-const CLOSE_THINKING_TAGS = ['</think>', '</thinking>'];
-
-class ThinkingTagParser {
-	/** Text not yet classified (its tail may be a partial tag). */
-	private pending = '';
-	/** Whether we are currently inside a thinking block. */
-	private inside = false;
-
-	constructor(
-		private readonly onThinking: (text: string) => void,
-		private readonly onContent: (text: string) => void,
-	) {}
-
-	/** Feed the next text chunk. */
-	push(text: string): void {
-		this.pending += text;
-		this.scan();
-	}
-
-	/** Flush remaining text when the stream ends (e.g. context-limit mid-think). */
-	finish(): void {
-		this.emit(this.pending);
-		this.pending = '';
-	}
-
-	private scan(): void {
-		for (;;) {
-			const tagRe = this.inside ? CLOSE_THINKING_TAG : OPEN_THINKING_TAG;
-			const match = tagRe.exec(this.pending);
-			if (!match) {
-				const partialAt = findPartialTagStart(this.pending, this.inside);
-				// Emit everything before a suspected truncated tag, keep the tail.
-				if (partialAt > 0) {
-					this.emit(this.pending.slice(0, partialAt));
-					this.pending = this.pending.slice(partialAt);
-					return;
-				}
-				// The whole remainder may be a partial tag — wait for the next chunk.
-				if (partialAt === 0) {
-					return;
-				}
-				this.emit(this.pending);
-				this.pending = '';
-				return;
-			}
-
-			this.emit(this.pending.slice(0, match.index));
-			this.pending = this.pending.slice(match.index + match[0].length);
-			this.inside = !this.inside;
-		}
-	}
-
-	private emit(text: string): void {
-		if (!text) {
-			return;
-		}
-		if (this.inside) {
-			this.onThinking(text);
-		} else {
-			this.onContent(text);
-		}
-	}
-}
-
-/**
- * If `pending` ends with a (possibly truncated) open/close tag, return the
- * index where that suspected tag begins; otherwise return -1.
- */
-function findPartialTagStart(pending: string, inside: boolean): number {
-	const tags = inside ? CLOSE_THINKING_TAGS : OPEN_THINKING_TAGS;
-
-	for (let at = pending.length - 1; at >= 0; at--) {
-		if (pending[at] !== '<') {
-			continue;
-		}
-		const tail = pending.slice(at);
-		for (const tag of tags) {
-			if (tail.length < tag.length && tag.startsWith(tail)) {
-				return at;
-			}
-		}
-	}
-	return -1;
-}
+import { readChatChunks } from './sse';
+import { ThinkingTagParser } from './thinking';
+import { ToolCalls } from './toolCalls';
 
 /**
  * Lightweight SSE-streaming chat completions client.
@@ -135,13 +29,11 @@ export class DcAiClient {
 		callbacks: StreamCallbacks,
 		cancellationToken?: CancellationToken,
 	): Promise<void> {
+		if (cancellationToken?.isCancellationRequested) return;
 		const controller = new AbortController();
 		const cancelListener = cancellationToken?.onCancellationRequested(() => {
 			controller.abort();
 		});
-		if (cancellationToken?.isCancellationRequested) {
-			controller.abort();
-		}
 
 		let latestUsage: DcAiUsage | undefined;
 
@@ -173,13 +65,9 @@ export class DcAiClient {
 				throw new Error('No response body received');
 			}
 
-			const reader = response.body.getReader();
-			const decoder = new TextDecoder();
-			let buffer = '';
-			// Accumulate tool call deltas by index, then emit on finish_reason=stop/tool_calls
-			const pendingToolCalls = new Map<number, DcAiToolCall>();
-			// Peel `...` blocks out of plain-text delta.content so reasoning does
-			// not leak as ordinary text into the Copilot Chat response.
+			const tools = new ToolCalls();
+			let sawOutput = false;
+			let finishReason: string | undefined;
 			const thinkingParser = isDcAiModel(request.model)
 				? new ThinkingTagParser(
 						(text) => callbacks.onThinking(text),
@@ -187,124 +75,41 @@ export class DcAiClient {
 					)
 				: undefined;
 
-			while (true) {
-				if (cancellationToken?.isCancellationRequested) {
-					controller.abort();
-					return;
-				}
-
-				const { done, value } = await reader.read();
-				if (done) {
-					break;
-				}
-
-				buffer += decoder.decode(value, { stream: true });
-
-				const lines = buffer.split('\n');
-				buffer = lines.pop() || '';
-
-				for (const line of lines) {
-					const trimmed = line.trim();
-
-					if (!trimmed || trimmed.startsWith(':')) {
-						continue;
-					}
-
-					if (trimmed === 'data: [DONE]') {
-						// Flush any remaining tool calls
-						for (const tc of pendingToolCalls.values()) {
-							callbacks.onToolCall(tc);
-						}
-						pendingToolCalls.clear();
-						thinkingParser?.finish();
-						reportFinalUsage(callbacks, latestUsage);
-						callbacks.onDone();
-						return;
-					}
-
-					if (!trimmed.startsWith('data: ')) {
-						continue;
-					}
-
-					const jsonStr = trimmed.slice(6);
-					try {
-						const chunk: DcAiStreamChunk = JSON.parse(jsonStr);
-						const choice = chunk.choices?.[0];
-
-						// Some OpenAI-compatible providers emit usage on every streaming chunk.
-						// Keep only the latest value and report it once when the stream completes.
-						if (chunk.usage) {
-							latestUsage = chunk.usage;
-						}
-
-						if (!choice) {
-							continue;
-						}
-
-						// Thinking content → report with correct field name so VS Code renders collapsible blocks
-						const reasoning = choice.delta.reasoning_content;
-						if (reasoning) {
-							callbacks.onThinking(reasoning);
-						}
-
-						// Regular content. Mistral may emit structured thinking/text chunks
-						// inside delta.content instead of reasoning_content.
-						dispatchStreamContent(choice.delta.content, callbacks, thinkingParser);
-
-						// Tool calls — accumulate deltas by index
-						if (choice.delta.tool_calls) {
-							for (const tc of choice.delta.tool_calls) {
-								const idx = tc.index ?? 0;
-								let pending = pendingToolCalls.get(idx);
-								if (!pending) {
-									pending = {
-										id: tc.id || `call_${Math.random().toString(36).slice(2, 10)}`,
-										type: 'function',
-										function: { name: '', arguments: '' },
-									};
-									pendingToolCalls.set(idx, pending);
-								} else if (tc.id && !pending.id) {
-									pending.id = tc.id;
-								}
-
-								if (tc.function?.name) {
-									pending.function.name += tc.function.name;
-								}
-								if (tc.function?.arguments) {
-									pending.function.arguments += tc.function.arguments;
-								}
-							}
-						}
-
-						// Flush pending tool calls on finish
-						if (choice.finish_reason === 'tool_calls' || choice.finish_reason === 'stop') {
-							for (const tc of pendingToolCalls.values()) {
-								callbacks.onToolCall(tc);
-							}
-							pendingToolCalls.clear();
-						}
-					} catch (e) {
-						logger.error('Failed to parse SSE chunk:', jsonStr.slice(0, 200), e);
+			for await (const chunk of readChatChunks(response.body)) {
+				if (controller.signal.aborted) return;
+				if (chunk.usage) latestUsage = chunk.usage;
+				const choice = chunk.choices?.[0];
+				if (!choice) continue;
+				const delta = choice.delta;
+				if (delta?.content?.length || delta?.reasoning_content || delta?.tool_calls?.length)
+					sawOutput = true;
+				if (delta?.reasoning_content) callbacks.onThinking(delta.reasoning_content);
+				dispatchStreamContent(delta?.content, callbacks, thinkingParser);
+				for (const call of delta?.tool_calls ?? []) tools.add(call);
+				if (choice.finish_reason) {
+					finishReason = choice.finish_reason;
+					if (finishReason === 'length') throw new Error(t('error.stream.length'));
+					if (finishReason !== 'stop' && finishReason !== 'tool_calls') {
+						throw new Error(t('error.stream.gateway', finishReason));
 					}
 				}
 			}
-
-			// Stream ended (EOF) without a `data: [DONE]` marker or a `finish_reason`.
-			// Some compatible proxies close the connection early — flush any tool calls
-			// accumulated so far rather than silently dropping them.
-			if (pendingToolCalls.size > 0) {
-				logger.warn('Stream ended before finish_reason; flushing pending tool calls');
-				for (const tc of pendingToolCalls.values()) {
-					callbacks.onToolCall(tc);
-				}
-				pendingToolCalls.clear();
-			}
-
+			if (controller.signal.aborted) return;
+			if (!sawOutput) throw new Error(t('error.stream.invalid'));
 			thinkingParser?.finish();
-			reportFinalUsage(callbacks, latestUsage);
+			const calls = tools.finish(Boolean(finishReason), request.tools);
+			if (!calls.length && (finishReason === 'tool_calls' || request.tool_choice === 'required')) {
+				throw new Error(t('error.stream.requiredTool'));
+			}
+			for (const { call, input } of calls) {
+				if (controller.signal.aborted) return;
+				callbacks.onToolCall(call, input);
+			}
+			if (controller.signal.aborted) return;
+			if (latestUsage) callbacks.onUsage?.(latestUsage);
 			callbacks.onDone();
 		} catch (error) {
-			if (isAbortError(error) && cancellationToken?.isCancellationRequested) {
+			if (controller.signal.aborted) {
 				return;
 			}
 			const normalizedError = normalizeRequestError(error, { baseUrl: this.baseUrl, request });
@@ -314,13 +119,6 @@ export class DcAiClient {
 			cancelListener?.dispose();
 		}
 	}
-}
-
-function reportFinalUsage(callbacks: StreamCallbacks, usage: DcAiUsage | undefined): void {
-	if (!usage || !callbacks.onUsage) {
-		return;
-	}
-	callbacks.onUsage(usage);
 }
 
 function dispatchStreamContent(
@@ -388,8 +186,19 @@ function extractStreamChunkText(value: unknown): string {
 	return '';
 }
 
-function isAbortError(error: unknown): boolean {
-	return error instanceof Error && error.name === 'AbortError';
+function waitForRetry(delay: number, signal?: AbortSignal | null): Promise<void> {
+	return new Promise((resolve, reject) => {
+		signal?.throwIfAborted();
+		const timer = setTimeout(() => {
+			signal?.removeEventListener('abort', cancel);
+			resolve();
+		}, delay);
+		function cancel() {
+			clearTimeout(timer);
+			reject(signal?.reason);
+		}
+		signal?.addEventListener('abort', cancel, { once: true });
+	});
 }
 
 export async function fetchWithRetry(
@@ -415,11 +224,12 @@ export async function fetchWithRetry(
 				return response;
 			}
 			if (attempt < maxRetries) {
+				void response.body?.cancel().catch(() => {});
 				const delay = retryDelayMs(response, attempt, initialDelayMs);
 				logger.warn(
 					`HTTP ${response.status} from ${url}. Retrying in ${delay}ms (attempt ${attempt + 1}/${maxRetries})...`,
 				);
-				await new Promise((resolve) => setTimeout(resolve, delay));
+				await waitForRetry(delay, options.signal);
 				continue;
 			}
 			return response;
@@ -434,7 +244,7 @@ export async function fetchWithRetry(
 					`Network error from ${url}. Retrying in ${delay}ms (attempt ${attempt + 1}/${maxRetries})...`,
 					err,
 				);
-				await new Promise((resolve) => setTimeout(resolve, delay));
+				await waitForRetry(delay, options.signal);
 			}
 		}
 	}

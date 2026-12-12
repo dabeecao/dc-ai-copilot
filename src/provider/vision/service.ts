@@ -19,7 +19,10 @@ export function createVisionService(context: vscode.ExtensionContext): {
 
 	context.subscriptions.push(
 		vscode.workspace.onDidChangeConfiguration((event) => {
-			if (event.affectsConfiguration('dc-ai-copilot.visionModel')) {
+			if (
+				event.affectsConfiguration('dc-ai-copilot.visionModel') ||
+				event.affectsConfiguration('dc-ai-copilot.visionProxy.enabledModels')
+			) {
 				vscodeLm.reset();
 			}
 		}),

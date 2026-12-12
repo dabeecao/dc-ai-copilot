@@ -262,7 +262,7 @@ describe('models module', () => {
 				defaultEffort: 'high',
 				canDisable: true,
 			});
-			expect(dcAiPro.capabilities.thinking).toMatchObject(dcAiFlash.capabilities.thinking);
+			expect(dcAiPro.capabilities.thinking).toEqual(dcAiFlash.capabilities.thinking);
 			expect(gemini36.capabilities.thinking).toMatchObject({
 				supportedEfforts: ['minimal', 'low', 'medium', 'high'],
 				defaultEffort: 'medium',
@@ -313,14 +313,14 @@ describe('models module', () => {
 				canDisable: true,
 				reasoningRequestFormat: 'reasoning_effort',
 			});
-			expect(small2603.capabilities.thinking).toMatchObject(smallLatest.capabilities.thinking);
+			expect(small2603.capabilities.thinking).toEqual(smallLatest.capabilities.thinking);
 			expect(medium35.capabilities.thinking).toMatchObject({
 				supportedEfforts: ['high'],
 				defaultEffort: 'high',
 				canDisable: true,
 				reasoningRequestFormat: 'reasoning_effort',
 			});
-			expect(mediumLatest.capabilities.thinking).toMatchObject(medium35.capabilities.thinking);
+			expect(mediumLatest.capabilities.thinking).toEqual(medium35.capabilities.thinking);
 
 			vi.unstubAllGlobals();
 		});

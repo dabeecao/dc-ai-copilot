@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.5
+
+- Add a reversible Copilot CLI `tool_search` workaround under Advanced in the sidebar and extension settings. It defaults to off and includes a command to select affected models.
+- Fix Open Extension Settings in the sidebar and the model picker management command.
+- Respect required tool calls in Copilot and validate the full set of tool calls before reporting it. Surface incomplete arguments and gateway errors in chat.
+- Handle split UTF-8, mixed-case thinking tags, multiline SSE and cancellation during retries. Report cached token usage and calibrate token estimates per model.
+- Cancel outdated model refreshes and scope the cached model list to the gateway and API key. A previous unscoped list is refreshed on first use.
+- Restore saved Vision Proxy selections, avoid proxy recursion and retain image descriptions when the host replays the response metadata.
+- Run with the stable VS Code provider API and use thinking parts only when available. Add an isolated Extension Host test and type-check the full test suite in CI.
+
 ## 0.1.4
 
 ### Improvements

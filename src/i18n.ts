@@ -50,6 +50,18 @@ void configListener;
 type Translations = Record<string, string>;
 
 const vi: Translations = {
+	'sidebar.advanced': 'Nâng cao',
+	'sidebar.workaround': 'Khắc phục tạm lỗi tool_search của Copilot CLI',
+	'sidebar.workaroundHint':
+		'Tắt Search Tools cho các model DC AI đã chọn (mặc định tất cả). Có thể tốn thêm token. Tạo phiên mới sau khi đổi.',
+	'toolSearch.title': 'Tắt Search Tools trong Copilot CLI cho các model đã chọn',
+	'toolSearch.prompt':
+		'Nhấn Enter để lưu vào cài đặt người dùng. Việc gửi sẵn danh sách công cụ có thể tốn thêm token.',
+	'toolSearch.done': 'Đã lưu. Hãy tạo phiên Copilot CLI mới và chọn lại model DC AI.',
+	'toolSearch.unsupported':
+		'VS Code này chưa hỗ trợ tùy chỉnh từng model. Hãy bỏ chọn Search Tools trong Configure Tools và tạo phiên mới.',
+	'toolSearch.invalid':
+		'Không thể cập nhật an toàn. Hãy kiểm tra chat.agentHost.copilot.modelCapabilityOverrides trong cài đặt người dùng.',
 	// Model fetch status
 	'model.fetchSuccess': 'Đã tải thành công {0} mô hình từ DC AI.',
 	'model.fetchEmpty': 'Endpoint DC AI không trả về mô hình nào.',
@@ -201,6 +213,11 @@ const vi: Translations = {
 	'error.network.protocol': '[{0}] Kết nối HTTP hoặc phân tích phản hồi thất bại.',
 	'error.network.configuration': '[{0}] Cấu hình yêu cầu không hợp lệ.',
 	'error.network.generic': '[{0}] Yêu cầu mạng thất bại. Kiểm tra kết nối mạng hoặc proxy.',
+	'error.stream.invalid': 'Gateway trả về luồng dữ liệu trống hoặc không hợp lệ.',
+	'error.stream.gateway': 'Gateway đã dừng phản hồi. {0}',
+	'error.stream.invalidTool': 'Lệnh gọi công cụ bị thiếu hoặc sai dữ liệu. Hãy thử lại.',
+	'error.stream.requiredTool': 'Copilot yêu cầu gọi công cụ nhưng không có lệnh gọi hợp lệ.',
+	'error.stream.length': 'Phản hồi đã đạt giới hạn token. Hãy tăng giới hạn hoặc rút ngắn yêu cầu.',
 	'error.unknown': 'Yêu cầu DC AI thất bại: {0}',
 
 	// Extension
@@ -255,6 +272,18 @@ const vi: Translations = {
 };
 
 const en: Translations = {
+	'sidebar.advanced': 'Advanced',
+	'sidebar.workaround': 'Copilot CLI tool_search workaround',
+	'sidebar.workaroundHint':
+		'Disables Search Tools for selected DC AI models (all by default). May use more tokens. Start a new session after changing this.',
+	'toolSearch.title': 'Disable Search Tools in Copilot CLI for the selected models',
+	'toolSearch.prompt':
+		'Press Enter to save to User Settings. Sending tool definitions up front may use more tokens.',
+	'toolSearch.done': 'Saved. Start a new Copilot CLI session and reselect your DC AI model.',
+	'toolSearch.unsupported':
+		'This VS Code version lacks per-model overrides. Uncheck Search Tools in Configure Tools and start a new session.',
+	'toolSearch.invalid':
+		'Cannot safely merge these settings. Check chat.agentHost.copilot.modelCapabilityOverrides in User Settings.',
 	// Model fetch status
 	'model.fetchSuccess': 'Fetched {0} models successfully from DC AI.',
 	'model.fetchEmpty': 'DC AI endpoint returned no models.',
@@ -426,6 +455,12 @@ const en: Translations = {
 		'[{0}] The request configuration is invalid. Check your custom baseUrl or extension settings.',
 	'error.network.generic':
 		'[{0}] Network request failed. Check your network connection, firewall, or proxy settings, and your custom baseUrl.',
+	'error.stream.invalid': 'The gateway returned an empty or malformed stream.',
+	'error.stream.gateway': 'The gateway stopped the response. {0}',
+	'error.stream.invalidTool': 'Incomplete or malformed tool call. Please retry.',
+	'error.stream.requiredTool': 'Copilot required a tool call but no valid call was available.',
+	'error.stream.length':
+		'The response reached the token limit. Increase the limit or shorten the request.',
 	'error.unknown': 'DC AI request failed: {0}',
 
 	// Extension

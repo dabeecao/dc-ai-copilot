@@ -1,8 +1,10 @@
 import vscode from 'vscode';
+import { t } from '../i18n';
 import { createUserFacingError } from '../client';
 import { logger } from '../logger';
 import type { DcAiToolCall, DcAiUsage } from '../types';
 import { observeCancellationToken } from './debug';
+import { createReplayMarkerPart, hasReplayMarkerMetadata } from './replay';
 import type { PreparedChatRequest } from './request';
 
 const COPILOT_USAGE_DATA_PART_MIME = 'usage';
@@ -53,7 +55,7 @@ export function streamChatCompletion({
 
 				onThinking: (text: string) => {
 					reasoningTextChars += text.length;
-					// LanguageModelThinkingPart is a proposed API
+					// Only send reasoning to hosts with a dedicated thinking part.
 					if (typeof vscode.LanguageModelThinkingPart === 'function') {
 						progress.report(
 							new vscode.LanguageModelThinkingPart(
@@ -61,23 +63,14 @@ export function streamChatCompletion({
 								thinkingId,
 							) as unknown as vscode.LanguageModelResponsePart,
 						);
-					} else {
-						// Fallback if thinking part is not supported in the VS Code version
-						progress.report(new vscode.LanguageModelTextPart(text));
 					}
 				},
 
-				onToolCall: (toolCall: DcAiToolCall) => {
+				onToolCall: (toolCall: DcAiToolCall, input: object) => {
+					if (!prepared.request.tools?.length) throw new Error(t('error.stream.invalidTool'));
 					emittedToolCalls += 1;
-					let argsObj: Record<string, unknown> = {};
-					try {
-						const parsed = JSON.parse(toolCall.function.arguments);
-						if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-							argsObj = parsed as Record<string, unknown>;
-						}
-					} catch {}
 					progress.report(
-						new vscode.LanguageModelToolCallPart(toolCall.id, toolCall.function.name, argsObj),
+						new vscode.LanguageModelToolCallPart(toolCall.id, toolCall.function.name, input),
 					);
 				},
 
@@ -86,6 +79,9 @@ export function streamChatCompletion({
 				},
 
 				onDone: () => {
+					if (hasReplayMarkerMetadata(prepared.replayMarkerMetadata)) {
+						progress.report(createReplayMarkerPart(prepared.replayMarkerMetadata));
+					}
 					prepared.cacheDiagnostics.onDone({
 						reasoningTextChars,
 						emittedToolCalls,
@@ -117,8 +113,10 @@ function updateCharsPerToken(
 	usage: DcAiUsage,
 	charsPerToken: number,
 ): number {
-	if (totalRequestChars > 0 && usage.prompt_tokens > 0) {
+	if (totalRequestChars > 0 && Number.isFinite(usage.prompt_tokens) && usage.prompt_tokens > 0) {
 		const observedRatio = totalRequestChars / usage.prompt_tokens;
+		// Tool schemas and image tokens aren't proportional to message text.
+		if (observedRatio < 0.5 || observedRatio > 8) return charsPerToken;
 		return (
 			charsPerToken * CHARS_PER_TOKEN_EMA_OLD_WEIGHT +
 			observedRatio * CHARS_PER_TOKEN_EMA_NEW_WEIGHT
@@ -136,7 +134,8 @@ function reportCopilotContextUsage(
 		completion_tokens: usage.completion_tokens,
 		total_tokens: usage.total_tokens,
 		prompt_tokens_details: {
-			cached_tokens: usage.prompt_cache_hit_tokens ?? 0,
+			cached_tokens:
+				usage.prompt_tokens_details?.cached_tokens ?? usage.prompt_cache_hit_tokens ?? 0,
 		},
 	};
 

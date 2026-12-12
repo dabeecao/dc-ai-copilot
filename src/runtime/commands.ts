@@ -3,12 +3,20 @@ import { EXTERNAL_URLS } from '../consts';
 import { t } from '../i18n';
 import { logger } from '../logger';
 import { ensureRequestDumpRoot } from '../provider/debug';
+import { fixToolSearch } from './toolSearch';
 
 export function registerCommands(
 	context: vscode.ExtensionContext,
 	onCheckUpdates?: () => Promise<void>,
 ): void {
 	context.subscriptions.push(
+		vscode.commands.registerCommand('dc-ai-copilot.openSettings', () =>
+			vscode.commands.executeCommand(
+				'workbench.action.openSettings',
+				'@ext:' + context.extension.id,
+			),
+		),
+		vscode.commands.registerCommand('dc-ai-copilot.fixToolSearch', fixToolSearch),
 		vscode.commands.registerCommand('dc-ai-copilot.focusSettingsView', () =>
 			vscode.commands.executeCommand('dc-ai-copilot.settingsView.focus'),
 		),

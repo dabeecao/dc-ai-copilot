@@ -14,6 +14,11 @@ export const window = {
 	}),
 };
 
+export enum LanguageModelChatToolMode {
+	Auto = 1,
+	Required = 2,
+}
+
 export enum LanguageModelChatMessageRole {
 	User = 1,
 	Assistant = 2,
@@ -47,8 +52,8 @@ export class LanguageModelToolResultPart {
 
 export class LanguageModelDataPart {
 	constructor(
-		public mimeType: string,
 		public data: Uint8Array,
+		public mimeType: string,
 	) {}
 }
 
@@ -60,6 +65,9 @@ export const configValues = new Map<string, unknown>();
 
 export const workspace = {
 	getConfiguration: (section?: string) => ({
+		inspect: (key: string) => ({
+			globalValue: configValues.get(section ? `${section}.${key}` : key),
+		}),
 		get: <T>(key: string, defaultValue?: T): T => {
 			const fullKey = section ? `${section}.${key}` : key;
 			if (configValues.has(fullKey)) {
@@ -82,6 +90,7 @@ export default {
 	window,
 	workspace,
 	ThemeIcon,
+	LanguageModelChatToolMode,
 	LanguageModelChatMessageRole,
 	LanguageModelChatRequestMessage,
 	LanguageModelTextPart,

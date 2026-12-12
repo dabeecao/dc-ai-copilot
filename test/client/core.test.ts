@@ -49,7 +49,7 @@ function sseChunk(partial: unknown): string {
 	return `data: ${JSON.stringify(partial)}\n\n`;
 }
 
-function stubFetch(response: Response): ReturnType<typeof vi.spyOn> {
+function stubFetch(response: Response) {
 	return vi.spyOn(globalThis, 'fetch').mockResolvedValue(response);
 }
 
@@ -132,7 +132,7 @@ describe('DcAiClient.streamChatCompletion', () => {
 					choices: [
 						{
 							index: 0,
-							delta: { tool_calls: [{ index: 0, function: { arguments: '{"city":"HN' } }] },
+							delta: { tool_calls: [{ index: 0, function: { arguments: '{"city":"HN"}' } }] },
 							finish_reason: null,
 						},
 					],
@@ -160,7 +160,7 @@ describe('DcAiClient.streamChatCompletion', () => {
 		expect(toolCalls).toHaveLength(1);
 		expect(toolCalls[0].id).toBe('call_1');
 		expect(toolCalls[0].function.name).toBe('getWeather');
-		expect(toolCalls[0].function.arguments).toBe('{"city":"HN');
+		expect(toolCalls[0].function.arguments).toBe('{"city":"HN"}');
 	});
 
 	it('flushes pending tool calls when the stream ends with EOF (no [DONE] / no finish_reason)', async () => {

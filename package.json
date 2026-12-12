@@ -3,7 +3,7 @@
   "displayName": "DC AI for VS Code Copilot Chat",
   "description": "Pick DC AI models from the Copilot Chat model picker. Dynamic model fetching, vision proxy, thinking mode, agent tools — zero config, BYOK.",
   "icon": "resources/icon.png",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "publisher": "dabeecao",
   "license": "MIT",
   "engines": {
@@ -32,9 +32,6 @@
   "activationEvents": [
     "onUri",
     "onStartupFinished"
-  ],
-  "enabledApiProposals": [
-    "languageModelThinkingPart"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -65,6 +62,10 @@
       ]
     },
     "commands": [
+      {
+        "command": "dc-ai-copilot.fixToolSearch",
+        "title": "%dc-ai-copilot.command.fixToolSearch%"
+      },
       {
         "command": "dc-ai-copilot.focusSettingsView",
         "title": "DC AI: Open Sidebar Control Panel"
@@ -149,6 +150,23 @@
     "configuration": {
       "title": "%dc-ai-copilot.config.title%",
       "properties": {
+        "dc-ai-copilot.advanced.toolSearchWorkaround": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "ignoreSync": true,
+          "tags": ["advanced"],
+          "description": "%dc-ai-copilot.config.workaround%"
+        },
+        "dc-ai-copilot.advanced.toolSearchModels": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "default": [],
+          "scope": "application",
+          "ignoreSync": true,
+          "tags": ["advanced"],
+          "description": "%dc-ai-copilot.config.workaroundModels%"
+        },
         "dc-ai-copilot.baseUrl": {
           "type": "string",
           "default": "https://dc-ai.dabeecao.org/v1",
@@ -215,7 +233,9 @@
     "vscode:prepublish": "bash .github/scripts/prepare-marketplace-readme.sh && npm run compile",
     "compile": "npm run clean && tsc -p ./",
     "watch": "npm run clean && tsc -watch -p ./",
+    "typecheck": "tsc -p test/tsconfig.json",
     "test": "vitest run",
+    "test:host": "npm run compile && node test/host/run.cjs",
     "test:watch": "vitest",
     "lint": "oxlint",
     "format": "oxfmt --write src/",

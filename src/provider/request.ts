@@ -14,6 +14,7 @@ import {
 } from './models';
 import { getDefaultReasoningRequestFormat, isClaudeOpus45Model } from './reasoning';
 import type { ConversationSegment } from './segment';
+import type { ReplayMarkerMetadata } from './replay';
 import { prepareRequestTools } from './tools/request';
 import { resolveImageMessages, type VisionDescriber } from './vision';
 
@@ -25,6 +26,7 @@ export interface PreparedChatRequest {
 	cacheDiagnostics: CacheDiagnosticsRun;
 	segment: ConversationSegment;
 	initialResponseNotice?: string;
+	replayMarkerMetadata: ReplayMarkerMetadata;
 }
 
 export interface PrepareChatRequestOptions {
@@ -68,6 +70,13 @@ export async function prepareChatRequest({
 	const apiModelId = getApiModelId(modelInfo.id);
 	const maxTokens = getMaxTokens();
 
+	const tools = prepareRequestTools(
+		modelDef?.capabilities.toolCalling ?? modelInfo.capabilities.toolCalling,
+		options,
+	);
+	const required = options.toolMode === vscode.LanguageModelChatToolMode.Required;
+	if (required && !tools?.length) throw new Error(t('error.stream.requiredTool'));
+
 	const visionResolution = await resolveImageMessages(
 		messages,
 		token,
@@ -77,7 +86,6 @@ export async function prepareChatRequest({
 	);
 	const resolvedMessages = visionResolution.messages;
 	const dcAiMessages = convertMessages(resolvedMessages, isThinkingModel);
-	const tools = prepareRequestTools(modelDef?.capabilities.toolCalling, options);
 
 	const totalRequestChars = countMessageChars(dcAiMessages);
 	const baseRequest: DcAiRequest = {
@@ -85,7 +93,7 @@ export async function prepareChatRequest({
 		messages: dcAiMessages,
 		stream: true,
 		tools,
-		tool_choice: tools && tools.length > 0 ? ('auto' as const) : undefined,
+		tool_choice: tools?.length ? (required ? 'required' : 'auto') : undefined,
 		max_tokens: maxTokens,
 	};
 
@@ -149,6 +157,7 @@ export async function prepareChatRequest({
 		cacheDiagnostics: diagnosticsRun,
 		segment,
 		initialResponseNotice: visionResolution.initialResponseNotice,
+		replayMarkerMetadata: visionResolution.replayMarkerMetadata,
 	};
 }
 

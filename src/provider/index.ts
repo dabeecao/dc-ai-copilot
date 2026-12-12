@@ -1,12 +1,13 @@
 import vscode from 'vscode';
 import { AuthManager } from '../auth';
 import { fetchEndpointModels } from '../client';
-import { getBaseUrl } from '../config';
-import { MODELS } from '../consts';
+import { getBaseUrl, getVisionProxyEnabledModels } from '../config';
+import { API_KEY_SECRET, MODELS } from '../consts';
 import { t } from '../i18n';
 import { logger } from '../logger';
 import type { ModelDefinition } from '../types';
 import { createCacheDiagnosticsRecorder, dumpProviderInput } from './debug';
+import { MODEL_CACHE_KEY, modelScope, readCachedModels } from './modelCache';
 import { toChatInfo } from './models';
 import { BalanceCurrencyResolver } from './pricing/currency';
 import { prepareChatRequest } from './request';
@@ -26,7 +27,8 @@ export class DcAiChatProvider implements vscode.LanguageModelChatProvider {
 	private readonly onDidChangeLanguageModelChatInformationEmitter = new vscode.EventEmitter<void>();
 	private isActive = true;
 	private dynamicModels: ModelDefinition[] = [];
-	private isFetchingModels = false;
+	private modelRefresh?: AbortController;
+	private currentScope?: string;
 
 	readonly onDidChangeLanguageModelChatInformation =
 		this.onDidChangeLanguageModelChatInformationEmitter.event;
@@ -41,7 +43,7 @@ export class DcAiChatProvider implements vscode.LanguageModelChatProvider {
 	 * Adaptive chars-per-token ratio, calibrated from actual usage data.
 	 * Updated via exponential moving average each time the API reports real token counts.
 	 */
-	private charsPerToken = 4.0;
+	private readonly charsPerToken = new Map<string, number>();
 
 	constructor(context: vscode.ExtensionContext) {
 		this.context = context;
@@ -52,29 +54,26 @@ export class DcAiChatProvider implements vscode.LanguageModelChatProvider {
 			this.onDidChangeLanguageModelChatInformationEmitter.fire(),
 		);
 
-		const cached = context.globalState.get<ModelDefinition[]>('dc-ai-copilot.cachedModels');
-		if (Array.isArray(cached) && cached.length > 0) {
-			this.dynamicModels = cached;
-		}
-
 		context.subscriptions.push(
 			this.onDidChangeLanguageModelChatInformationEmitter,
-			// Settings-based fallback API key + base URL changes.
 			vscode.workspace.onDidChangeConfiguration((e) => {
 				if (
-					e.affectsConfiguration('dc-ai-copilot.apiKey') ||
+					e.affectsConfiguration('dc-ai-copilot.allowPrivateBaseUrl') ||
 					e.affectsConfiguration('dc-ai-copilot.baseUrl')
 				) {
-					this.invalidateCurrencyAndRefreshModels();
+					this.resetModels();
 					void this.fetchModels(false);
-				} else if (e.affectsConfiguration('dc-ai-copilot.visionProxy.enabledModels')) {
+				} else if (
+					e.affectsConfiguration('dc-ai-copilot.visionProxy.enabledModels') ||
+					e.affectsConfiguration('dc-ai-copilot.language')
+				) {
 					this.refreshModelPicker();
 				}
 			}),
 			// Multi-window: SecretStorage changes don't fire onDidChangeConfiguration.
 			context.secrets.onDidChange((e) => {
-				if (e.key === 'dc-ai-copilot.apiKey') {
-					this.invalidateCurrencyAndRefreshModels();
+				if (e.key === API_KEY_SECRET) {
+					this.resetModels();
 					void this.fetchModels(false);
 				}
 			}),
@@ -89,16 +88,15 @@ export class DcAiChatProvider implements vscode.LanguageModelChatProvider {
 	async configureApiKey(): Promise<void> {
 		const saved = await this.authManager.promptForApiKey();
 		if (saved) {
-			this.invalidateCurrencyAndRefreshModels();
+			this.resetModels();
 			await this.fetchModels(true);
 		}
 	}
 
 	async clearApiKey(): Promise<void> {
 		await this.authManager.deleteApiKey();
-		this.dynamicModels = [];
-		await this.context.globalState.update('dc-ai-copilot.cachedModels', undefined);
-		this.invalidateCurrencyAndRefreshModels();
+		this.resetModels();
+		await this.context.globalState.update(MODEL_CACHE_KEY, undefined);
 		vscode.window.showInformationMessage(t('auth.removed'));
 	}
 
@@ -108,17 +106,27 @@ export class DcAiChatProvider implements vscode.LanguageModelChatProvider {
 
 	/** Dynamically fetch model list from DC AI endpoint. */
 	async fetchModels(showNotice = true): Promise<void> {
-		if (this.isFetchingModels) {
-			return;
-		}
-		this.isFetchingModels = true;
+		if (!this.isActive) return;
+		this.modelRefresh?.abort();
+		const refresh = new AbortController();
+		this.modelRefresh = refresh;
 		try {
 			const baseUrl = getBaseUrl();
 			const apiKey = await this.authManager.getApiKey();
-			const fetched = await fetchEndpointModels(baseUrl, apiKey);
+			if (refresh.signal.aborted) return;
+			const scope = modelScope(baseUrl, apiKey);
+			if (scope !== this.currentScope) {
+				this.currentScope = scope;
+				this.dynamicModels = readCachedModels(this.context.globalState, scope);
+				this.refreshModelPicker();
+			}
+			const fetched = await fetchEndpointModels(baseUrl, apiKey, refresh.signal);
+			if (refresh.signal.aborted) return;
 			if (fetched.length > 0) {
 				this.dynamicModels = fetched;
-				await this.context.globalState.update('dc-ai-copilot.cachedModels', fetched);
+				this.vision.reset();
+				await this.context.globalState.update(MODEL_CACHE_KEY, { scope, models: fetched });
+				if (refresh.signal.aborted) return;
 				this.refreshModelPicker();
 				if (showNotice) {
 					vscode.window.showInformationMessage(t('model.fetchSuccess', String(fetched.length)));
@@ -127,6 +135,7 @@ export class DcAiChatProvider implements vscode.LanguageModelChatProvider {
 				vscode.window.showWarningMessage(t('model.fetchEmpty'));
 			}
 		} catch (error) {
+			if (refresh.signal.aborted) return;
 			logger.warn('Failed to fetch models from endpoint:', error);
 			if (showNotice) {
 				vscode.window.showErrorMessage(
@@ -134,17 +143,18 @@ export class DcAiChatProvider implements vscode.LanguageModelChatProvider {
 				);
 			}
 		} finally {
-			this.isFetchingModels = false;
+			if (this.modelRefresh === refresh) this.modelRefresh = undefined;
 		}
 	}
 
 	/** Configure which models have Vision Proxy enabled. */
 	async setVisionProxyForModels(): Promise<void> {
 		const currentModels = this.getActiveModels();
+		const enabled = new Set(getVisionProxyEnabledModels());
 		const items: (vscode.QuickPickItem & { modelId: string })[] = currentModels.map((m) => ({
 			label: m.name,
 			description: m.id,
-			picked: true,
+			picked: enabled.has('*') || enabled.has(m.id),
 			modelId: m.id,
 		}));
 
@@ -157,6 +167,7 @@ export class DcAiChatProvider implements vscode.LanguageModelChatProvider {
 		if (selected !== undefined) {
 			const config = vscode.workspace.getConfiguration('dc-ai-copilot');
 			const selectedIds = selected.map((s) => s.modelId);
+			if (enabled.has('*') && selectedIds.length === currentModels.length) return;
 			await config.update(
 				'visionProxy.enabledModels',
 				selectedIds,
@@ -174,19 +185,22 @@ export class DcAiChatProvider implements vscode.LanguageModelChatProvider {
 		this.onDidChangeLanguageModelChatInformationEmitter.fire();
 	}
 
-	private getActiveModels(): ModelDefinition[] {
+	getActiveModels(): ModelDefinition[] {
 		return this.dynamicModels.length > 0 ? this.dynamicModels : MODELS;
 	}
 
-	private invalidateCurrencyAndRefreshModels(): void {
-		void this.balanceCurrencyResolver
-			.invalidate()
-			.catch((error) => logger.warn('Failed to invalidate DC AI balance currency', error))
-			.finally(() => this.onDidChangeLanguageModelChatInformationEmitter.fire());
+	private resetModels(): void {
+		this.modelRefresh?.abort();
+		this.dynamicModels = [];
+		this.currentScope = undefined;
+		this.vision.reset();
+		this.charsPerToken.clear();
+		this.refreshModelPicker();
 	}
 
 	async prepareForDeactivate(): Promise<void> {
 		this.isActive = false;
+		this.modelRefresh?.abort();
 		this.onDidChangeLanguageModelChatInformationEmitter.fire();
 
 		try {
@@ -226,6 +240,7 @@ export class DcAiChatProvider implements vscode.LanguageModelChatProvider {
 		progress: vscode.Progress<vscode.LanguageModelResponsePart>,
 		token: vscode.CancellationToken,
 	): Promise<void> {
+		if (token.isCancellationRequested) return;
 		const segment = resolveConversationSegment(messages);
 
 		dumpProviderInput({
@@ -249,23 +264,24 @@ export class DcAiChatProvider implements vscode.LanguageModelChatProvider {
 			activeModels: this.getActiveModels(),
 		});
 
+		if (token.isCancellationRequested) return;
 		return streamChatCompletion({
 			prepared,
 			progress,
 			token,
 			initialResponseNotice: prepared.initialResponseNotice,
-			getCharsPerToken: () => this.charsPerToken,
+			getCharsPerToken: () => this.charsPerToken.get(modelInfo.id) ?? 4,
 			setCharsPerToken: (charsPerToken) => {
-				this.charsPerToken = charsPerToken;
+				this.charsPerToken.set(modelInfo.id, charsPerToken);
 			},
 		});
 	}
 
 	async provideTokenCount(
-		_modelInfo: vscode.LanguageModelChatInformation,
+		modelInfo: vscode.LanguageModelChatInformation,
 		text: string | vscode.LanguageModelChatRequestMessage,
 		_token: vscode.CancellationToken,
 	): Promise<number> {
-		return estimateTokenCount(text, this.charsPerToken);
+		return estimateTokenCount(text, this.charsPerToken.get(modelInfo.id) ?? 4);
 	}
 }

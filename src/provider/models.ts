@@ -84,7 +84,9 @@ export function getConfiguredThinkingEffort(
 	thinkingCapability: ThinkingCapability,
 ): ThinkingEffort {
 	const configuredEffort =
-		options.modelConfiguration?.reasoningEffort ?? options.configuration?.reasoningEffort;
+		options.modelConfiguration?.reasoningEffort ??
+		options.configuration?.reasoningEffort ??
+		options.modelOptions?.reasoningEffort;
 
 	if (configuredEffort === 'none' && thinkingCapability.canDisable) {
 		return 'none';
