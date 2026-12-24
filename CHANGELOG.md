@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.6
+
+- Remove the Copilot CLI tool search workaround, its command, sidebar toggle and per-model settings. VS Code 1.151.0 and later handle tool search directly.
+- If you enabled the workaround, turn it off before upgrading and start a new Copilot CLI session. See the README for cleanup instructions if you already upgraded.
+
 ## 0.1.5
 
 - Add a reversible Copilot CLI `tool_search` workaround under Advanced in the sidebar and extension settings. It defaults to off and includes a command to select affected models.

@@ -1,17 +1,11 @@
 import vscode from 'vscode';
 import { logger } from '../logger';
-import { registerToolSearch } from './toolSearch';
 import { DcAiChatProvider } from '../provider';
 
 export async function registerProvider(
 	context: vscode.ExtensionContext,
 ): Promise<DcAiChatProvider> {
 	const provider = new DcAiChatProvider(context);
-	registerToolSearch(
-		context,
-		() => provider.getActiveModels().map((model) => model.id),
-		provider.onDidChangeLanguageModelChatInformation,
-	);
 
 	context.subscriptions.push(
 		vscode.commands.registerCommand('dc-ai-copilot.setApiKey', () => provider.configureApiKey()),

@@ -148,22 +148,11 @@ exports.run = async function run() {
 			}, expected);
 			assert.ok(!received.some((part) => part instanceof vscode.LanguageModelToolCallPart));
 		}
-		const key = 'chat.agentHost.copilot.modelCapabilityOverrides';
-		const supportsOverrides = Boolean(vscode.workspace.getConfiguration().inspect(key));
-		assert.ok((await vscode.commands.getCommands()).includes('dc-ai-copilot.fixToolSearch'));
-		await vscode.commands.executeCommand('dc-ai-copilot.openSettings');
-		if (supportsOverrides) {
-			const flag = 'dc-ai-copilot.advanced.toolSearchWorkaround';
-			const config = () => vscode.workspace.getConfiguration();
-			assert.equal(config().get(flag), false);
-			const read = () => config().get(key)?.['dc-ai/' + id]?.excludedTools;
-			for (const enabled of [true, false]) {
-				await config().update(flag, enabled, vscode.ConfigurationTarget.Global);
-				for (let i = 0; i < 60 && Boolean(read()) !== enabled; i++) await delay(50);
-				assert.deepEqual(read(), enabled ? ['custom:toolSearch'] : undefined);
-				assert.equal(config().get(key)?.['*'], undefined);
-			}
+		assert.ok(!(await vscode.commands.getCommands()).includes('dc-ai-copilot.fixToolSearch'));
+		for (const setting of ['toolSearchWorkaround', 'toolSearchModels']) {
+			assert.equal(vscode.workspace.getConfiguration().inspect('dc-ai-copilot.advanced.' + setting)?.defaultValue, undefined);
 		}
+		await vscode.commands.executeCommand('dc-ai-copilot.openSettings');
 		const copilot = vscode.extensions.getExtension('github.copilot-chat');
 		fs.writeFileSync(
 			report,
@@ -172,7 +161,6 @@ exports.run = async function run() {
 				copilot: copilot?.packageJSON.version,
 				active: copilot?.isActive,
 				requests: requests.length,
-				supportsOverrides,
 				parts: reply.map((p) => p.mimeType || p.constructor.name),
 			}),
 		);

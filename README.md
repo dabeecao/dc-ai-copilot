@@ -101,7 +101,6 @@ Available features depend on the VS Code host, Copilot setup and model capabilit
 - `DC AI: Set API Key` (`dc-ai-copilot.setApiKey`)
 - `DC AI: Get API Key` (`dc-ai-copilot.getApiKey`)
 - `DC AI: Clear API Key` (`dc-ai-copilot.clearApiKey`)
-- `DC AI: Fix Copilot CLI tool_search Error` (`dc-ai-copilot.fixToolSearch`)
 - `DC AI: Fetch / Refresh Models` (`dc-ai-copilot.fetchModels`)
 - `DC AI: Configure Vision Proxy` (`dc-ai-copilot.setVisionModel`)
 - `DC AI: Assign Vision Proxy to Models` (`dc-ai-copilot.setVisionProxyForModels`)
@@ -112,16 +111,9 @@ Available features depend on the VS Code host, Copilot setup and model capabilit
 
 ---
 
-## Copilot CLI reports `Unsupported tools[0] type 'tool_search'`
+## Copilot CLI and Search Tools
 
-In VS Code 1.150, Copilot CLI can send a native tool search item that the Agent Host BYOK bridge rejects before DC AI receives the request. See [VS Code issue #353331](https://github.com/microsoft/vscode/issues/353331).
-
-Open the DC AI Control Panel and turn on **Advanced → Copilot CLI tool_search workaround**. Start a new Copilot CLI session. The switch is off by default. **Open Extension Settings** opens the VS Code settings for this extension.
-
-- `dc-ai-copilot.advanced.toolSearchWorkaround` temporarily excludes Search Tools in Copilot CLI. Sending other tools up front may use more context and reach tool-count limits.
-- `dc-ai-copilot.advanced.toolSearchModels` selects DC AI model IDs without the vendor prefix. An empty list applies the workaround to all DC AI models. To select models and enable the workaround in one step, run **DC AI: Fix Copilot CLI tool_search Error**.
-- After an upstream fix, turn off the switch and start a new session. Turn it off before uninstalling DC AI as well. The extension removes its own exclusions from `chat.agentHost.copilot.modelCapabilityOverrides` and preserves pre-existing entries. To undo pre-existing exclusions, remove `custom:toolSearch` from the affected model's `excludedTools` manually.
-- If VS Code lacks per-model overrides, uncheck **Search Tools** in **Configure Tools** and start a new session.
+Use VS Code 1.151.0 or later for [native tool search with BYOK models](https://github.com/microsoft/vscode/pull/352963). If you previously enabled the workaround, turn it off before upgrading the extension. If you already upgraded, check `chat.agentHost.copilot.modelCapabilityOverrides` and remove only obsolete `custom:toolSearch` exclusions for the affected DC AI models. Start a new Copilot CLI session.
 
 ## Development
 

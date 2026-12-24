@@ -1,7 +1,4 @@
 {
-  "dc-ai-copilot.config.workaround": "Temporarily disable Search Tools for DC AI in Copilot CLI to avoid HTTP 400 tool_search errors. Start a new session after changing this setting.",
-  "dc-ai-copilot.config.workaroundModels": "DC AI model IDs for the workaround, without the dc-ai/ prefix. An empty list applies to all DC AI models.",
-  "dc-ai-copilot.command.fixToolSearch": "DC AI: Fix Copilot CLI tool_search Error",
   "dc-ai-copilot.command.setApiKey": "DC AI: Set API Key",
   "dc-ai-copilot.command.getApiKey": "DC AI: Get API Key",
   "dc-ai-copilot.command.clearApiKey": "DC AI: Clear API Key",

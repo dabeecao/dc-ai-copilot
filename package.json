@@ -3,7 +3,7 @@
   "displayName": "DC AI for VS Code Copilot Chat",
   "description": "Pick DC AI models from the Copilot Chat model picker. Dynamic model fetching, vision proxy, thinking mode, agent tools — zero config, BYOK.",
   "icon": "resources/icon.png",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "publisher": "dabeecao",
   "license": "MIT",
   "engines": {
@@ -62,10 +62,6 @@
       ]
     },
     "commands": [
-      {
-        "command": "dc-ai-copilot.fixToolSearch",
-        "title": "%dc-ai-copilot.command.fixToolSearch%"
-      },
       {
         "command": "dc-ai-copilot.focusSettingsView",
         "title": "DC AI: Open Sidebar Control Panel"
@@ -150,23 +146,6 @@
     "configuration": {
       "title": "%dc-ai-copilot.config.title%",
       "properties": {
-        "dc-ai-copilot.advanced.toolSearchWorkaround": {
-          "type": "boolean",
-          "default": false,
-          "scope": "application",
-          "ignoreSync": true,
-          "tags": ["advanced"],
-          "description": "%dc-ai-copilot.config.workaround%"
-        },
-        "dc-ai-copilot.advanced.toolSearchModels": {
-          "type": "array",
-          "items": { "type": "string", "minLength": 1 },
-          "default": [],
-          "scope": "application",
-          "ignoreSync": true,
-          "tags": ["advanced"],
-          "description": "%dc-ai-copilot.config.workaroundModels%"
-        },
         "dc-ai-copilot.baseUrl": {
           "type": "string",
           "default": "https://dc-ai.dabeecao.org/v1",
